@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Schermo 3D PSVR</title>
+<style>
+  :root { color-scheme: dark; --bg:#12151b; --box:#1c212b; --line:#323a49; --text:#eef1f6; --dim:#a5afc0; --accent:#5aa9ff; --ok:#5fd38d; --bad:#ff8d7a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 "Segoe UI",system-ui,sans-serif; }
+  main { max-width:860px; margin:0 auto; padding:24px 20px 40px; }
+  h1 { font-size:24px; margin:0 0 16px; }
+  .step { display:grid; grid-template-columns:220px 1fr; gap:16px; align-items:center; background:var(--box); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:10px; }
+  .step p { margin:0; color:var(--dim); }
+  .step p.ok { color:var(--ok); } .step p.bad { color:var(--bad); }
+  button, select { font:inherit; color:var(--text); background:#2a3242; border:1px solid var(--line); border-radius:8px; padding:10px 14px; cursor:pointer; }
+  .step button { width:100%; background:var(--accent); border-color:var(--accent); color:#07182b; font-weight:600; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+  .opts { display:flex; flex-wrap:wrap; gap:14px 22px; align-items:center; margin:18px 0; }
+  .opts label { display:flex; align-items:center; gap:8px; }
+  #view { display:block; width:100%; aspect-ratio:16/9; background:#000; border-radius:10px; }
+  #view:fullscreen { width:100vw; height:100vh; border-radius:0; cursor:none; }
+  kbd { background:#2a3242; border:1px solid var(--line); border-radius:5px; padding:1px 7px; font:inherit; font-size:14px; }
+  .keys { color:var(--dim); margin:14px 0 0; }
+  details { margin-top:16px; color:var(--dim); } pre { white-space:pre-wrap; font-size:13px; }
+  @media (max-width:640px) { .step { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Schermo 3D PSVR</h1>
+
+  <div class="step"><button id="bHid">1. Collega il visore</button><p id="sHid">Accendi il visore, poi scegli "PS VR" nella finestra che si apre.</p></div>
+  <div class="step"><button id="bTab">2. Scegli il film</button><p id="sTab">Avvia prima il film nel sito, poi scegli qui la sua scheda.</p></div>
+  <div class="step"><button id="bGo">3. Guarda nel visore</button><p id="sGo">Passa a schermo intero sul visore e attiva il 3D.</p></div>
+
+  <div class="opts">
+    <label>Formato
+      <select id="fmt">
+        <option value="sbs">3D affiancato (due immagini una accanto all'altra)</option>
+        <option value="ou">3D sopra/sotto</option>
+        <option value="mono">Video normale 2D</option>
+        <option value="sbs180">VR 180° affiancato</option>
+        <option value="ou360">VR 360° sopra/sotto</option>
+      </select>
+    </label>
+    <label>Vicinanza <input id="size" type="range" min="30" max="150" value="68"></label>
+    <label>Profondità <input id="depth" type="range" min="-50" max="50" value="0"></label>
+    <label>Altezza <input id="tall" type="range" min="50" max="220" value="100"></label>
+    <label><input id="swap" type="checkbox"> Scambia gli occhi</label>
+    <label><input id="follow" type="checkbox"> Schermo fisso davanti agli occhi</label>
+    <button id="bFile">Apri un file dal PC</button><input id="file" type="file" accept="video/*,.mkv" hidden>
+  </div>
+
+  <canvas id="view" width="1920" height="1080" aria-label="Anteprima dell'immagine inviata al visore"></canvas>
+  <p class="keys"><kbd>R</kbd> rimette lo schermo davanti a te &nbsp; <kbd>+</kbd> <kbd>−</kbd> o rotella del mouse: avvicina e allontana &nbsp; <kbd>←</kbd> <kbd>→</kbd> profondità &nbsp; <kbd>↑</kbd> <kbd>↓</kbd> altezza &nbsp; <kbd>0</kbd> azzera profondità e altezza &nbsp; <kbd>S</kbd> scambia gli occhi &nbsp; <kbd>Esc</kbd> esce</p>
+  <details><summary>Dettagli tecnici</summary><pre id="info"></pre><pre id="log"></pre></details>
+</main>
+<video id="vid" muted playsinline hidden></video>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const log = m => { $('log').textContent += m + '\n'; };
+const say = (id, text, cls = '') => { $(id).textContent = text; $(id).className = cls; };
+
+/* ---------- Visore: sensori (WebHID) e comandi ---------- */
+const VID = 0x054c, PID = 0x09af;
+let hidDevices = [], packets = 0, lastButtons = 0;
+
+// I comandi passano dal programma di avvio (avvia.ps1), che parla con il visore tramite WinUSB
+async function send(cmd) {
+  try {
+    const r = await (await fetch('/' + cmd, { method: 'POST', headers: { 'X-PSVR': '1' }, keepalive: true })).json();
+    if (cmd !== 'ping') log(`${cmd}: ${r.ok ? 'ok' : 'NON riuscito'} - ${r.info || ''}`);
+    return r.ok;
+  } catch (e) { log(`${cmd}: programma di avvio non raggiungibile`); return false; }
+}
+if (location.protocol === 'file:') say('sHid', 'Apri questa pagina dall\'icona "Schermo 3D PSVR", altrimenti il 3D non si accende.', 'bad');
+else setInterval(() => send('ping'), 20000);
+
+async function useDevices(list) {
+  hidDevices = [];
+  for (const d of list.filter(d => d.vendorId === VID && d.productId === PID && d.collections.some(c => c.usagePage === 0xff01))) {
+    try {
+      if (!d.opened) await d.open();
+      d.oninputreport = onReport;
+      hidDevices.push(d);
+      log(`sensori aperti: ${d.productName}`);
+    } catch (e) { log(`interfaccia non apribile: ${e.message}`); }
+  }
+  if (!hidDevices.length) return false;
+  packets = 0;
+  const ok = await send('accendi');
+  say('sHid', 'Visore collegato, controllo i sensori…');
+  setTimeout(() => {
+    if (!ok) say('sHid', 'Visore trovato, ma non accetta comandi. Spegnilo, riaccendilo e premi di nuovo 1.', 'bad');
+    else if (packets) say('sHid', 'Visore collegato.', 'ok');
+    else say('sHid', 'Visore collegato, ma i sensori non rispondono. Controlla che sia acceso: altrimenti lo schermo resta fisso davanti agli occhi.', 'bad');
+  }, 2500);
+  return true;
+}
+
+$('bHid').onclick = async () => {
+  if (!navigator.hid) return say('sHid', 'Questo browser non può comunicare con il visore: apri la pagina in Chrome.', 'bad');
+  try {
+    const list = await navigator.hid.requestDevice({ filters: [{ vendorId: VID, productId: PID, usagePage: 0xff01 }] });
+    if (!list.length) return say('sHid', 'Nessun visore scelto. Se l\'elenco era vuoto, accendi il visore e controlla il cavo USB.', 'bad');
+    if (!await useDevices(list)) say('sHid', 'Il visore è occupato: chiudi SteamVR o iVRy e riprova.', 'bad');
+  } catch (e) { say('sHid', 'Collegamento non riuscito: ' + e.message, 'bad'); }
+};
+if (navigator.hid) {
+  navigator.hid.getDevices().then(l => l.length && useDevices(l));
+  navigator.hid.ondisconnect = e => {
+    if (hidDevices.includes(e.device)) { hidDevices = hidDevices.filter(d => d !== e.device); say('sHid', 'Visore scollegato o spento. Riaccendilo e premi di nuovo il pulsante.', 'bad'); }
+  };
+}
+
+/* ---------- Orientamento della testa ---------- */
+let q = [1, 0, 0, 0], q0 = [1, 0, 0, 0], bias = [0, 0, 0], lastTick = null, still = 0, started = false;
+const qmul = (a, b) => [a[0]*b[0]-a[1]*b[1]-a[2]*b[2]-a[3]*b[3], a[0]*b[1]+a[1]*b[0]+a[2]*b[3]-a[3]*b[2], a[0]*b[2]-a[1]*b[3]+a[2]*b[0]+a[3]*b[1], a[0]*b[3]+a[1]*b[2]-a[2]*b[1]+a[3]*b[0]];
+const qinv = a => [a[0], -a[1], -a[2], -a[3]];
+const qnorm = a => { const n = Math.hypot(...a) || 1; return a.map(v => v / n); };
+const qrot = (a, v) => qmul(qmul(a, [0, ...v]), qinv(a)).slice(1);
+const qaxis = (v, ang) => { const n = Math.hypot(...v); if (n < 1e-9) return [1,0,0,0]; const s = Math.sin(ang/2)/n; return [Math.cos(ang/2), v[0]*s, v[1]*s, v[2]*s]; };
+
+function fuse(gyro, acc, dt) {
+  const w = gyro.map((v, i) => v - bias[i]);
+  const speed = Math.hypot(...w), an = Math.hypot(...acc);
+  // a visore fermo impara la deriva del giroscopio
+  still = Math.hypot(...gyro) < 0.06 && Math.abs(an - 1) < 0.06 ? still + dt : 0;
+  if (still > 0.7) bias = bias.map((b, i) => b + (gyro[i] - b) * Math.min(1, dt * 0.8));
+  q = qmul(q, qaxis(w, speed * dt));
+  // la gravità tiene dritto l'orizzonte
+  if (an > 0.8 && an < 1.2) {
+    const g = qrot(q, acc.map(v => v / an));
+    const axis = [-g[2], 0, g[0]], ang = Math.atan2(Math.hypot(...axis), g[1]);
+    q = qmul(qaxis(axis, started ? ang * Math.min(1, dt * 0.5) : ang), q);
+    if (!started) { started = true; q0 = q; }
+  }
+  q = qnorm(q);
+}
+
+function onReport(e) {
+  let v = e.data;
+  if (v.byteLength === 63 && e.reportId) { const b = new Uint8Array(64); b[0] = e.reportId; b.set(new Uint8Array(v.buffer, v.byteOffset, 63), 1); v = new DataView(b.buffer); }
+  if (v.byteLength !== 64) return;
+  packets++;
+  for (const o of [16, 32]) {
+    const tick = v.getUint32(o, true) & 0xffffff;
+    let dt = lastTick === null ? 500 : (tick - lastTick) & 0xffffff;
+    if (dt < 100 || dt > 20000) dt = 500;
+    lastTick = tick;
+    const s = i => v.getInt16(o + 4 + i * 2, true);
+    fuse([s(1) * 0.00105, s(0) * 0.00105, -s(2) * 0.00105], [s(4) / 16384, s(3) / 16384, -s(5) / 16384], dt * 1e-6);
+  }
+  const b = v.getUint8(0);
+  if ((b & 8) && !(lastButtons & 8)) recenter(); // tasto microfono sul cavo
+  lastButtons = b;
+}
+const recenter = () => { q0 = q.slice(); };
+
+function headMatrix() {
+  const r = $('follow').checked || !packets ? [1, 0, 0, 0] : qmul(qinv(q0), q);
+  const c = [qrot(r, [1,0,0]), qrot(r, [0,1,0]), qrot(r, [0,0,1])];
+  return new Float32Array([...c[0], ...c[1], ...c[2]]);
+}
+
+/* ---------- Sorgente video ---------- */
+const vid = $('vid');
+let fresh = false, stream = null, crop = [0, 0, 1, 1], seen = null, hist = [], cropSize = '';
+
+const onFrame = () => { fresh = true; vid.requestVideoFrameCallback(onFrame); };
+vid.requestVideoFrameCallback(onFrame);
+const resetCrop = () => { crop = [0, 0, 1, 1]; seen = null; hist = []; };
+
+function setStream(s) {
+  stopStream(); resetCrop();
+  stream = s; vid.removeAttribute('src'); vid.srcObject = s; vid.muted = true;
+  const t = s.getVideoTracks()[0];
+  if (t) t.onended = () => { if (stream === s) say('sTab', 'Condivisione terminata. Scegli di nuovo il film.', 'bad'); };
+  return vid.play();
+}
+function stopStream() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; vid.srcObject = null; }
+
+$('bTab').onclick = async () => {
+  try {
+    const s = await navigator.mediaDevices.getDisplayMedia({
+      video: { displaySurface: 'browser', cursor: 'never', frameRate: { ideal: 60 }, width: { ideal: 3840 }, height: { ideal: 2160 } },
+      audio: false, selfBrowserSurface: 'exclude', surfaceSwitching: 'include', monitorTypeSurfaces: 'include',
+    });
+    await setStream(s);
+    say('sTab', 'Film collegato. Mettilo a schermo intero nel sito, poi premi 3.', 'ok');
+  } catch (e) { say('sTab', e.name === 'NotAllowedError' ? 'Nessuna scheda scelta.' : 'Non riesco a leggere la scheda: ' + e.message, 'bad'); }
+};
+$('bFile').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  stopStream(); resetCrop();
+  vid.src = URL.createObjectURL(f); vid.muted = false; vid.loop = false;
+  try { await vid.play(); say('sTab', 'File aperto: ' + f.name + '. Barra spaziatrice per la pausa.', 'ok'); }
+  catch (err) { say('sTab', 'Chrome non riesce a leggere questo file (formato non supportato).', 'bad'); }
+};
+
+/* Cerca le bande nere attorno al film e le toglie (sempre simmetriche a sinistra e destra) */
+const probe = document.createElement('canvas'); probe.width = 192; probe.height = 108;
+const pctx = probe.getContext('2d', { willReadFrequently: true });
+setInterval(() => {
+  if (vid.readyState < 2 || !vid.videoWidth || $('fmt').value.endsWith('0')) { if ($('fmt').value.endsWith('0')) crop = [0, 0, 1, 1]; return; }
+  const size = vid.videoWidth + 'x' + vid.videoHeight;
+  if (size !== cropSize) { cropSize = size; resetCrop(); }
+  pctx.drawImage(vid, 0, 0, 192, 108);
+  const p = pctx.getImageData(0, 0, 192, 108).data;
+  let x0 = 192, x1 = -1, y0 = 108, y1 = -1;
+  for (let y = 0; y < 108; y++) for (let x = 0; x < 192; x++) {
+    const i = (y * 192 + x) * 4;
+    if (p[i] + p[i+1] + p[i+2] > 60) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 - x0 < 60 || y1 - y0 < 24) return; // scena buia: tieni il ritaglio attuale
+  const mx = Math.min(x0, 191 - x1), my = Math.min(y0, 107 - y1);
+  // si allarga subito; si stringe solo se i bordi restano identici per 6 secondi
+  hist.push([mx, my]); if (hist.length > 12) hist.shift();
+  const lo = [0, 1].map(i => Math.min(...hist.map(m => m[i]))), hi = [0, 1].map(i => Math.max(...hist.map(m => m[i])));
+  seen = seen ? [0, 1].map(i => hist.length === 12 && hi[i] - lo[i] <= 1 ? lo[i] : Math.min(seen[i], lo[i])) : [mx, my];
+  const cx = seen[0] / 192, cy = seen[1] / 108;
+  crop = [cx, cy, 1 - 2 * cx, 1 - 2 * cy];
+}, 500);
+
+/* ---------- Disegno ---------- */
+const canvas = $('view');
+const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, desynchronized: true, powerPreference: 'high-performance' });
+const VS = `#version 300 es
+void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); gl_Position = vec4(p*2.0-1.0,0,1); }`;
+const FS = `#version 300 es
+precision highp float;
+uniform sampler2D tex; uniform vec2 res; uniform mat3 head; uniform vec4 crop;
+uniform int layout_, geom; uniform float swap, width, aspect, depth;
+out vec4 color;
+const float PI = 3.14159265;
+vec2 locate(vec2 t, float eye, out float mask){
+  vec3 d = head * normalize(vec3(t, -1.0));
+  vec2 uv;
+  if (geom == 0) {
+    vec3 o = head * vec3(eye * 0.0315, 0.0, 0.0);
+    float k = (-3.0 - o.z) / d.z;
+    vec3 h = o + d * k;
+    uv = vec2(h.x / width + 0.5, 0.5 - h.y / (width / aspect));
+    mask = k > 0.0 ? 1.0 : 0.0;
+  } else {
+    float lon = atan(d.x, -d.z), lat = asin(clamp(d.y, -1.0, 1.0));
+    uv = vec2(lon / (geom == 1 ? PI : 2.0 * PI) + 0.5, 0.5 - lat / PI);
+    mask = 1.0;
+  }
+  uv.x += eye * depth;
+  mask *= step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+  uv = clamp(uv, 0.0015, 0.9985);
+  float second = (eye > 0.0) != (swap > 0.5) ? 1.0 : 0.0;
+  if (layout_ == 0) uv.x = (uv.x + second) * 0.5;
+  if (layout_ == 1) uv.y = (uv.y + second) * 0.5;
+  return crop.xy + uv * crop.zw;
+}
+void main(){
+  vec2 p = gl_FragCoord.xy; float half_ = res.x * 0.5;
+  float eye = p.x < half_ ? -1.0 : 1.0;
+  // correzione delle lenti del PSVR (parametri del progetto Monado)
+  vec2 r = (vec2(mod(p.x, half_), p.y) - vec2(half_, res.y) * 0.5) / (res.y * 1.1);
+  float m = length(r), m2 = m * m;
+  vec2 t = r * (0.75 - 0.01 * m + 0.75 * m2 + 3.8 * m2 * m2) * 2.199;
+  float a, b, c;
+  vec2 ur = locate(t * 0.999, eye, a), ug = locate(t * 1.008, eye, b), ub = locate(t * 1.018, eye, c);
+  color = vec4(texture(tex, ur).r * a, texture(tex, ug).g * b, texture(tex, ub).b * c, 1.0);
+}`;
+function program() {
+  const p = gl.createProgram();
+  for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) {
+    const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o);
+    if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o));
+    gl.attachShader(p, o);
+  }
+  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  return p;
+}
+const prog = program(); gl.useProgram(prog); gl.bindVertexArray(gl.createVertexArray());
+const U = n => gl.getUniformLocation(prog, n);
+const u = Object.fromEntries(['res','head','crop','layout_','geom','swap','width','aspect','depth'].map(n => [n, U(n)]));
+gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+const upload = src => { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.generateMipmap(gl.TEXTURE_2D); };
+
+// immagine di prova in 3D finché non c'è un film
+(() => {
+  const c = document.createElement('canvas'); c.width = 1920; c.height = 1080; const x = c.getContext('2d');
+  for (const [off, shift] of [[0, 8], [960, -8]]) {
+    x.save(); x.beginPath(); x.rect(off, 0, 960, 1080); x.clip();
+    x.fillStyle = '#16243a'; x.fillRect(off, 0, 960, 1080);
+    x.strokeStyle = '#2d4a74'; x.lineWidth = 3;
+    for (let i = 0; i <= 8; i++) { x.beginPath(); x.moveTo(off + i * 120, 0); x.lineTo(off + i * 120, 1080); x.moveTo(off, i * 135); x.lineTo(off + 960, i * 135); x.stroke(); }
+    x.translate(off + 480 + shift, 540); x.scale(0.5, 1);
+    x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = '600 120px Segoe UI, sans-serif'; x.fillText('Visore pronto', 0, 0);
+    x.font = '56px Segoe UI, sans-serif'; x.fillText('Il testo deve sembrare staccato dalla griglia', 0, 110);
+    x.restore();
+  }
+  upload(c);
+})();
+
+let haveVideo = false, shape = '';
+setInterval(() => { $('info').textContent = shape; }, 1000);
+function draw() {
+  requestAnimationFrame(draw);
+  if (fresh && vid.readyState >= 2 && vid.videoWidth) { fresh = false; haveVideo = true; upload(vid); }
+  const f = haveVideo ? $('fmt').value : 'sbs';
+  const w = haveVideo ? vid.videoWidth : 1920, h = haveVideo ? vid.videoHeight : 1080;
+  const layout = f.startsWith('sbs') ? 0 : f.startsWith('ou') ? 1 : 2;
+  const geom = f.endsWith('180') ? 1 : f.endsWith('360') ? 2 : 0;
+  const cr = haveVideo ? crop : [0, 0, 1, 1];
+  let aspect = (w * cr[2]) / (h * cr[3]);
+  if (layout === 0 && aspect > 2.6) aspect /= 2;      // affiancato a piena larghezza
+  if (layout === 1 && aspect < 1.25) aspect *= 2;     // sopra/sotto a piena altezza
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.uniform2f(u.res, canvas.width, canvas.height);
+  gl.uniformMatrix3fv(u.head, false, headMatrix());
+  gl.uniform4fv(u.crop, cr);
+  gl.uniform1i(u.layout_, layout); gl.uniform1i(u.geom, geom);
+  gl.uniform1f(u.swap, $('swap').checked ? 1 : 0);
+  gl.uniform1f(u.width, 6 * Math.tan($('size').value * Math.PI / 360));
+  gl.uniform1f(u.aspect, aspect * 100 / $('tall').value);
+  shape = `video ${w}x${h}, ritaglio ${cr.map(v => v.toFixed(3)).join(' ')}, proporzioni ${aspect.toFixed(2)}, altezza ${$('tall').value}%, formato ${f}`;
+  gl.uniform1f(u.depth, $('depth').value / 1000);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+draw();
+
+/* ---------- Schermo intero sul visore ---------- */
+let wake = null;
+$('bGo').onclick = async () => {
+  let target = null;
+  try {
+    if (window.getScreenDetails) {
+      const all = (await window.getScreenDetails()).screens;
+      log('schermi: ' + all.map(s => `${s.label || '?'} ${s.width}x${s.height}${s.isPrimary ? ' principale' : ''}`).join(' | '));
+      target = all.find(s => /SIE|HMD|PS ?VR/i.test(s.label)) || all.find(s => !s.isPrimary && s.width === 1920 && s.height === 1080);
+    }
+  } catch (e) { log('schermi: ' + e.message); return say('sGo', 'Serve il permesso di gestire le finestre su più schermi: premi di nuovo e scegli Consenti.', 'bad'); }
+  if (!target) return say('sGo', 'Non vedo lo schermo del visore. Accendilo, premi Win+P, scegli Estendi e riprova.', 'bad');
+  try { await canvas.requestFullscreen({ screen: target, navigationUI: 'hide' }); }
+  catch (e) { return say('sGo', 'Premi ancora una volta il pulsante 3.', 'bad'); }
+  const ok = await send('vr/on');
+  setTimeout(recenter, 1500);
+  say('sGo', ok ? 'In visione. Indossa il visore e premi R per centrare lo schermo.' : 'Schermo attivo, ma il 3D no: fai prima il passo 1.', ok ? 'ok' : 'bad');
+  try { wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+};
+document.onfullscreenchange = () => {
+  if (document.fullscreenElement) return;
+  send('vr/off'); if (wake) { wake.release(); wake = null; }
+  say('sGo', 'Visione terminata. Premi 3 per riprendere.');
+};
+addEventListener('pagehide', () => { send('vr/off'); });
+
+/* ---------- Tasti ---------- */
+const save = () => { try { localStorage.setItem('vicinanza', $('size').value); localStorage.setItem('profondita', $('depth').value); localStorage.setItem('altezza', $('tall').value); } catch (e) {} };
+try { const v = localStorage.getItem('vicinanza'); if (v) $('size').value = v; const p = localStorage.getItem('profondita'); if (p) $('depth').value = p; const a = localStorage.getItem('altezza'); if (a) $('tall').value = a; } catch (e) {}
+$('size').addEventListener('input', save); $('depth').addEventListener('input', save); $('tall').addEventListener('input', save);
+const nudge = (id, d) => { $(id).value = +$(id).value + d; save(); };
+canvas.addEventListener('wheel', e => { if (document.fullscreenElement) { e.preventDefault(); nudge('size', e.deltaY < 0 ? 4 : -4); } }, { passive: false });
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (k === 'r') recenter();
+  else if (k === '+' || k === '=') nudge('size', 4);
+  else if (k === '-') nudge('size', -4);
+  else if ((k === 'arrowright' || k === 'arrowleft') && (document.fullscreenElement || !/INPUT|SELECT/.test(e.target.tagName))) { e.preventDefault(); nudge('depth', k === 'arrowright' ? 2 : -2); }
+  else if ((k === 'arrowup' || k === 'arrowdown') && (document.fullscreenElement || !/INPUT|SELECT/.test(e.target.tagName))) { e.preventDefault(); nudge('tall', k === 'arrowup' ? 4 : -4); }
+  else if (k === '0') { $('depth').value = 0; $('tall').value = 100; save(); }
+  else if (k === 's' && !e.ctrlKey) $('swap').checked = !$('swap').checked;
+  else if (k === ' ' && !stream && vid.src && !/BUTTON|INPUT|SELECT/.test(e.target.tagName)) { e.preventDefault(); vid.paused ? vid.play() : vid.pause(); }
+});
+$('fmt').onchange = resetCrop;
+</script>
+</body>
+</html>

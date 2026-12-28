@@ -57,6 +57,7 @@
     <label><input id="follow" type="checkbox" checked> <span data-t="follow">Schermo fisso davanti agli occhi</span></label>
     <button id="bFile" data-t="file">Apri un file dal PC</button><input id="file" type="file" accept="video/*,.mkv" hidden>
   </div>
+  <p id="sFmt" role="status"></p>
 
   <canvas id="view" width="1920" height="1080" aria-label="Anteprima dell'immagine inviata al visore"></canvas>
   <p class="keys" id="keys"><kbd>R</kbd> rimette lo schermo davanti a te &nbsp; <kbd>+</kbd> <kbd>−</kbd> o rotella del mouse: avvicina e allontana &nbsp; <kbd>←</kbd> <kbd>→</kbd> profondità &nbsp; <kbd>↑</kbd> <kbd>↓</kbd> altezza &nbsp; <kbd>0</kbd> riporta profondità, altezza, nitidezza e distanza occhi ai valori iniziali &nbsp; <kbd>,</kbd> <kbd>.</kbd> nitidezza &nbsp; <kbd>K</kbd> <kbd>L</kbd> distanza occhi &nbsp; <kbd>S</kbd> scambia gli occhi &nbsp; <kbd>Esc</kbd> esce</p>
@@ -73,6 +74,9 @@ const log = m => { $('log').textContent += m + '\n'; };
 /* ---------- Lingue ---------- */
 const TEXT = {
   it: {
+    "fmtAuto": "Formato riconosciuto: {x}. Queste regolazioni valgono solo per i file: quelle abituali tornano quando scegli un video da un sito o riapri la pagina.",
+    "fmtAsk": "Non riconosco il formato di questo file: controlla che \"{x}\" sia giusto. Queste regolazioni valgono solo per i file: quelle abituali tornano quando scegli un video da un sito o riapri la pagina.",
+    "fmtMine": "Formato scelto da te: {x}. Queste regolazioni valgono solo per i file: quelle abituali tornano quando scegli un video da un sito o riapri la pagina.",
     "sharp": "Nitidezza",
     "ipd": "Distanza occhi",
     "wire": "Pulsanti sul cavo del visore: muto ricentra lo schermo, + e − lo avvicinano e lo allontanano (e cambiano anche il volume delle cuffie). Funzionano anche nei giochi, con il visore come schermo normale: in quel caso puoi chiudere questa pagina.",
@@ -134,6 +138,9 @@ const TEXT = {
     "info": "video {0}, ritaglio {1}, proporzioni {2}, altezza {3}%, formato {4}"
   },
   en: {
+    "fmtAuto": "Format detected: {x}. These adjustments apply to files only: your usual ones come back when you choose a video from a site or reopen the page.",
+    "fmtAsk": "I cannot tell the format of this file: check that \"{x}\" is right. These adjustments apply to files only: your usual ones come back when you choose a video from a site or reopen the page.",
+    "fmtMine": "Format chosen by you: {x}. These adjustments apply to files only: your usual ones come back when you choose a video from a site or reopen the page.",
     "sharp": "Sharpness",
     "ipd": "Eye distance",
     "wire": "Buttons on the headset cable: mute centers the screen, + and − bring it closer or farther (and also change the earphone volume). They work in games too, with the headset as a normal display: in that case you can close this page.",
@@ -198,7 +205,7 @@ const TEXT = {
 let lang = navigator.language.startsWith('it') ? 'it' : 'en';
 const t = k => TEXT[lang][k] ?? k;
 const shown = { sHid: ['hid0', '', ''], sTab: ['tab0', '', ''], sGo: ['go0', '', ''] };
-const say = (id, key, cls = '', arg = '') => { shown[id] = [key, cls, arg]; $(id).textContent = t(key).replace('{x}', () => arg); $(id).className = cls; };
+const say = (id, key, cls = '', arg = '') => { shown[id] = [key, cls, arg]; $(id).textContent = t(key).replace('{x}', () => typeof arg === 'function' ? arg() : arg); $(id).className = cls; };
 function translate() {
   document.documentElement.lang = lang; document.title = t('title'); $('lang').value = lang;
   document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); });
@@ -344,7 +351,7 @@ vid.requestVideoFrameCallback(onFrame);
 const resetCrop = () => { crop = [0, 0, 1, 1]; seen = null; hist = []; };
 
 function setStream(s) {
-  stopStream(); resetCrop();
+  leaveFile(); stopStream(); resetCrop();
   stream = s; vid.removeAttribute('src'); vid.srcObject = s; vid.muted = true;
   const t = s.getVideoTracks()[0];
   if (t) t.onended = () => { if (stream === s) say('sTab', 'tabEnd', 'bad'); };
@@ -365,11 +372,29 @@ $('bTab').onclick = async () => {
 $('bFile').onclick = () => $('file').click();
 $('file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  stopStream(); resetCrop();
+  leaveFile(); stopStream(); resetCrop();
   vid.src = URL.createObjectURL(f); vid.muted = false; vid.loop = false;
-  try { await vid.play(); say('sTab', 'fileOk', 'ok', f.name); }
+  try { await vid.play(); say('sTab', 'fileOk', 'ok', f.name); enterFile(guessFormat(f.name, vid.videoWidth, vid.videoHeight)); }
   catch (err) { say('sTab', 'fileBad', 'bad'); }
 };
+
+/* Riconosce il formato 3D dal nome del file e, se il nome non dice nulla, dalle proporzioni. '' = non si capisce */
+function guessFormat(name, w, h) {
+  const n = ' ' + name.toLowerCase().replace(/\.[a-z0-9]+$/, '').replace(/[^a-z0-9]+/g, ' ').replace(/ /g, '  ') + ' ', r = w / h;
+  const is3d = / (3d|vr|vr180|vr360|180|360|stereo|half|full) /.test(n);   // sigle corte come "ou" valgono solo accanto a una di queste
+  const sbs = / ([hf]|half|full)?sbs | side  by  side | sidebyside | 3dh /.test(n) || is3d && / lr /.test(n);
+  const ou = / [hf](ou|tab) | (half|full)(ou|tab) | top  (and  )?bottom | topbottom | over  under | overunder | 3dv /.test(n) || is3d && / (ou|tab|tb|abl|abr) /.test(n);
+  const near = v => Math.abs(r - v) < 0.04;
+  if (sbs && ou) return '';
+  if (/ (vr)?360 /.test(n)) return ou || !sbs && near(1) ? 'ou360' : '';
+  if (/ (vr)?180(x180)? /.test(n)) return sbs || !ou && near(2) ? 'sbs180' : '';
+  if (sbs) return 'sbs';
+  if (ou) return 'ou';
+  if (/ 2d /.test(n)) return 'mono';
+  if (r > 3) return 'sbs';                          // due immagini larghe, una accanto all'altra
+  if (r > 0.8 && r < 1.24 && !near(1)) return 'ou'; // due immagini larghe, una sopra l'altra
+  return '';
+}
 
 /* Cerca le bande nere attorno al film e le toglie (sempre simmetriche a sinistra e destra) */
 const probe = document.createElement('canvas'); probe.width = 192; probe.height = 108;
@@ -545,10 +570,33 @@ addEventListener('pagehide', () => { send('vr/off'); });
 /* ---------- Tasti ---------- */
 /* Impostazioni: il programma di avvio le tiene in Documenti\Schermo 3D PSVR\impostazioni.json */
 const FIELDS = { vicinanza: 'size', profondita: 'depth', altezza: 'tall', nitidezza: 'sharp', occhi: 'ipd', formato: 'fmt', scambia: 'swap', fisso: 'follow' };
-const collect = () => { const o = { lingua: lang }; for (const k in FIELDS) { const e = $(FIELDS[k]); o[k] = e.type === 'checkbox' ? e.checked : e.type === 'range' ? +e.value : e.value; } return o; };
+const read = () => { const o = {}; for (const k in FIELDS) { const e = $(FIELDS[k]); o[k] = e.type === 'checkbox' ? e.checked : e.type === 'range' ? +e.value : e.value; } return o; };
+const START = f => f === 'sbs' ? { vicinanza: 136, altezza: 168 } : { vicinanza: 68, altezza: 100 };
+// Vicinanza e altezza sono ricordate per formato. I file aperti dal PC hanno regolazioni proprie:
+// habit conserva quelle abituali, che tornano appena il file viene lasciato.
+let formats = {}, files = {}, habit = null, cur = $('fmt').value;
+function stash() {
+  const v = read();
+  if (habit) { files[cur] = {}; for (const k of ['vicinanza', 'altezza', 'profondita', 'nitidezza', 'occhi', 'fisso']) files[cur][k] = v[k]; }
+  else formats[cur] = { vicinanza: v.vicinanza, altezza: v.altezza };
+}
+const collect = () => { stash(); return { ...(habit || read()), lingua: lang, formati: formats, file: files }; };
+function setFormat(f) { $('fmt').value = cur = f; put({ ...START(f), ...formats[f], ...(habit && files[f]) }); resetCrop(); }
+function enterFile(f) {
+  stash(); habit = read(); $('swap').checked = false;
+  setFormat(f || cur); say('sFmt', f ? 'fmtAuto' : 'fmtAsk', f ? 'ok' : 'bad', () => t(cur)); save();
+}
+function leaveFile() {
+  if (!habit) return;
+  stash(); const h = habit; habit = null; cur = h.formato; put(h); resetCrop();
+  delete shown.sFmt; $('sFmt').textContent = ''; save();
+}
 function apply(o) {
-  for (const k in FIELDS) if (o[k] !== undefined && o[k] !== null) { const e = $(FIELDS[k]); if (e.type === 'checkbox') e.checked = o[k] === true; else e.value = o[k]; }
+  put(o); cur = $('fmt').value; formats = o.formati || {}; files = o.file || {};
   if (TEXT[o.lingua] && o.lingua !== lang) { lang = o.lingua; translate(); if (!haveVideo) testImage(); }
+}
+function put(o) {
+  for (const k in FIELDS) if (o[k] !== undefined && o[k] !== null) { const e = $(FIELDS[k]); if (e.type === 'checkbox') e.checked = o[k] === true; else e.value = o[k]; }
 }
 let saveTimer = 0;
 async function store() {
@@ -581,11 +629,11 @@ addEventListener('keydown', e => {
   else if ((k === 'arrowup' || k === 'arrowdown') && (document.fullscreenElement || !/INPUT|SELECT/.test(e.target.tagName))) { e.preventDefault(); nudge('tall', k === 'arrowup' ? 4 : -4); }
   else if (k === '.' || k === ',') nudge('sharp', k === '.' ? 10 : -10);
   else if (k === 'l' || k === 'k') nudge('ipd', k === 'l' ? 1 : -1);
-  else if (k === '0') { for (const id of ['depth', 'tall', 'sharp', 'ipd']) $(id).value = $(id).defaultValue; save(); }
+  else if (k === '0') { for (const id of ['depth', 'sharp', 'ipd']) $(id).value = $(id).defaultValue; $('tall').value = START(cur).altezza; save(); }
   else if (k === 's' && !e.ctrlKey) { $('swap').checked = !$('swap').checked; save(); }
   else if (k === ' ' && !stream && vid.src && !/BUTTON|INPUT|SELECT/.test(e.target.tagName)) { e.preventDefault(); vid.paused ? vid.play() : vid.pause(); }
 });
-$('fmt').onchange = resetCrop;
+$('fmt').onchange = () => { const f = $('fmt').value; $('fmt').value = cur; stash(); setFormat(f); if (habit) say('sFmt', 'fmtMine', 'ok', () => t(cur)); save(); };
 </script>
 </body>
 </html>

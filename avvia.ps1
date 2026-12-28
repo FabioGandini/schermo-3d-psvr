@@ -132,18 +132,30 @@ function Read-Settings {
   try { return @{ trovate = $true; valori = ([IO.File]::ReadAllText($setFile) | ConvertFrom-Json) } }
   catch { Log "impostazioni illeggibili: $($_.Exception.Message)"; return @{ trovate = $false } }
 }
+function Copy-Numbers($from, $to) {
+  foreach ($n in @('vicinanza', 30, 150), @('profondita', -50, 50), @('altezza', 50, 220), @('nitidezza', 0, 100), @('occhi', 55, 71)) {
+    $v = $from.($n[0]); if ($null -ne $v) { $to[$n[0]] = [Math]::Max($n[1], [Math]::Min($n[2], [int]$v)) }
+  }
+}
 function Save-Settings($text) {
   if ($text.Length -gt 4000) { throw 'impostazioni troppo lunghe' }
   $in = $text | ConvertFrom-Json
   $out = [ordered]@{}
   if ($in.lingua -in 'it', 'en') { $out.lingua = $in.lingua }
   if ($in.formato -in 'sbs', 'ou', 'mono', 'sbs180', 'ou360') { $out.formato = $in.formato }
-  foreach ($n in @('vicinanza', 30, 150), @('profondita', -50, 50), @('altezza', 50, 220), @('nitidezza', 0, 100), @('occhi', 55, 71)) {
-    $v = $in.($n[0]); if ($null -ne $v) { $out[$n[0]] = [Math]::Max($n[1], [Math]::Min($n[2], [int]$v)) }
-  }
+  Copy-Numbers $in $out
   foreach ($n in 'scambia', 'fisso') { $out[$n] = $in.$n -eq $true }
+  foreach ($g in 'formati', 'file') {   # regolazioni per formato: abituali e dei file aperti dal PC
+    $all = [ordered]@{}
+    foreach ($f in 'sbs', 'ou', 'mono', 'sbs180', 'ou360') {
+      $one = $in.$g.$f; if ($null -eq $one) { continue }
+      $all[$f] = [ordered]@{}; Copy-Numbers $one $all[$f]
+      if ($null -ne $one.fisso) { $all[$f].fisso = $one.fisso -eq $true }
+    }
+    if ($all.Count) { $out[$g] = $all }
+  }
   New-Item -ItemType Directory -Force (Split-Path $setFile) | Out-Null
-  [IO.File]::WriteAllText($setFile, ($out | ConvertTo-Json))
+  [IO.File]::WriteAllText($setFile, ($out | ConvertTo-Json -Depth 5))
 }
 
 # Driver del canale comandi: spento | manca | installazione | riaccendi | ok

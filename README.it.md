@@ -102,9 +102,15 @@ Questa è l'immagine che arriva al visore, una metà per occhio. La curvatura co
 
 L'immagine è in 2D e girando la testa non si muove la visuale del gioco. Ogni cambio di dimensione ricentra anche lo schermo.
 
+## File sul PC
+
+Con **Apri un file dal PC** l'app riconosce il formato 3D dal nome del file (per esempio `HSBS`, `Half-OU`, `VR180`) o dalle proporzioni. Se non ci riesce lo dice, e il formato si sceglie a mano.
+
+Le regolazioni fatte su un file valgono solo per i file di quel formato. Quelle abituali tornano quando scegli un video da un sito o riapri la pagina.
+
 ## Impostazioni salvate
 
-Lingua, formato e regolazioni vengono salvati in `Documenti\Schermo 3D PSVR\impostazioni.json`. Per ripartire da zero, cancella quel file a pagina chiusa. La dimensione dello schermo per i giochi è in `dimensione-schermo.txt`, nella stessa cartella.
+Vicinanza e altezza sono ricordate per ogni formato. Lingua, formato e regolazioni vengono salvati in `Documenti\Schermo 3D PSVR\impostazioni.json`. Per ripartire da zero, cancella quel file a pagina chiusa. La dimensione dello schermo per i giochi è in `dimensione-schermo.txt`, nella stessa cartella.
 
 Nei formati VR 180° e 360° vicinanza e altezza non hanno effetto.
 

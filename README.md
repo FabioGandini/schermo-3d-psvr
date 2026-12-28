@@ -102,9 +102,15 @@ This is the image sent to the headset, one half per eye. The curvature compensat
 
 The image is 2D and turning your head does not move the game camera. Every size change also centers the screen.
 
+## Files on your PC
+
+With **Open a file from this PC** the app detects the 3D format from the file name (for example `HSBS`, `Half-OU`, `VR180`) or from its proportions. If it cannot tell, it says so and you choose the format yourself.
+
+Adjustments made on a file apply only to files of that format. Your usual ones come back when you choose a video from a site or reopen the page.
+
 ## Saved settings
 
-Language, format and adjustments are saved in `Documents\Schermo 3D PSVR\impostazioni.json`. To start over, delete that file while the page is closed. The screen size for games is in `dimensione-schermo.txt`, in the same folder.
+Closeness and height are remembered for each format. Language, format and adjustments are saved in `Documents\Schermo 3D PSVR\impostazioni.json`. To start over, delete that file while the page is closed. The screen size for games is in `dimensione-schermo.txt`, in the same folder.
 
 Closeness and height have no effect in the VR 180° and 360° formats.
 

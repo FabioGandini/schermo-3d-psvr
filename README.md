@@ -112,9 +112,10 @@ Head movement can replace mouse movement. It is always off at startup.
 | `+` `−` while it is on | sensitivity |
 | short press on mute | centers the screen, as usual |
 
-- While it is on, the screen switches to the small size, which follows your head. The previous size comes back when you turn it off.
+- While it is on, the screen stays fixed in front of your eyes. When you turn it off, it goes back to a fixed place in the room.
 - It only acts when a full-screen window is in front. Turn it off in menus and maps, where it would move the pointer.
-- Some games may ignore a simulated mouse.
+- Tested with Red Dead Redemption 2 (Story mode) using mouse and keyboard. With a controller connected the game ignores the mouse, and so your head too: turn the controller off.
+- Other games may ignore a simulated mouse.
 - **Single player only.** Do not use it in online games: an anti-cheat could mistake it for a cheat.
 
 ## Files on your PC

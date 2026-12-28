@@ -112,9 +112,10 @@ Il movimento della testa può sostituire quello del mouse. Parte sempre spento.
 | `+` `−` mentre è acceso | sensibilità |
 | muto breve | ricentra lo schermo, come sempre |
 
-- Mentre è acceso lo schermo passa alla dimensione piccola, che segue la testa. Quando lo spegni torna quella di prima.
+- Mentre è acceso lo schermo resta fisso davanti agli occhi. Quando lo spegni torna fermo nella stanza.
 - Agisce solo se davanti c'è una finestra a schermo intero. Spegnilo nei menu e nelle mappe, dove muoverebbe il puntatore.
-- Alcuni giochi possono ignorare un mouse simulato.
+- Provato con Red Dead Redemption 2 (modalità Storia) usando mouse e tastiera. Con un controller collegato il gioco ignora il mouse, e quindi anche la testa: spegni il controller.
+- Altri giochi possono ignorare un mouse simulato.
 - **Solo giocatore singolo.** Non usarlo nei giochi online: un anti-cheat potrebbe scambiarlo per un trucco.
 
 ## File sul PC

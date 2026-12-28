@@ -101,24 +101,30 @@ public static class Psvr {
   [DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr w, int i);
   [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassNameW(IntPtr w, System.Text.StringBuilder s, int n);
   public const int SensMin = 5, SensMax = 100;   // punti del mouse per ogni grado
-  const int Small = 38;                          // fino a 40 lo schermo del visore segue la testa
   static volatile bool look; static volatile int sens = 25; static volatile bool beep, saveSens;
   public static bool Look { get { return look; } }
   public static int Sens { get { return sens; } set { sens = Math.Max(SensMin, Math.Min(SensMax, value)); saveSens = true; } }
   public static bool SetLook(bool on) {
     if (on && (Vr || !Connected)) return false;
     if (on == look) return true;
-    look = on; beep = true; if (Connected && size > Small) apply = true;
+    look = on; beep = true; if (Connected) apply = true;
     Messages.Enqueue("visuale con la testa " + (on ? "accesa, sensibilita' " + sens : "spenta")); return true;
+  }
+  [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr w);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w, out uint p);
+  static string front = "";
+  public static string Front() {   // programma davanti, solo per il registro
+    uint p; GetWindowThreadProcessId(GetForegroundWindow(), out p);
+    try { using (var x = System.Diagnostics.Process.GetProcessById((int)p)) return x.ProcessName; } catch (Exception) { return "?"; }
   }
   public static bool FullScreen() {
     IntPtr w = GetForegroundWindow(); if (w == IntPtr.Zero) return false;
-    if ((GetWindowLongW(w, -16) & 0xC00000) == 0xC00000) return false;   // ha la barra del titolo
+    if (IsZoomed(w) && (GetWindowLongW(w, -16) & 0xC00000) == 0xC00000) return false;   // finestra normale ingrandita
     var c = new System.Text.StringBuilder(64); GetClassNameW(w, c, 64); string n = c.ToString();
     if (n == "Progman" || n == "WorkerW" || n == "Shell_TrayWnd") return false;
     Rc r; var m = new Mo(); m.cb = Marshal.SizeOf(typeof(Mo));
     if (!GetWindowRect(w, out r) || !GetMonitorInfoW(MonitorFromWindow(w, 2), ref m)) return false;
-    return r.l <= m.all.l && r.t <= m.all.t && r.r >= m.all.r && r.b >= m.all.b;
+    return r.l <= m.all.l + 2 && r.t <= m.all.t + 2 && r.r >= m.all.r - 2 && r.b >= m.all.b - 2;
   }
   public static uint Move(int dx, int dy) { var i = new In[1]; i[0].mi.dx = dx; i[0].mi.dy = dy; i[0].mi.flags = 1; return SendInput(1, i, Marshal.SizeOf(typeof(In))); }
   static double[] up = { 0, 1, 0 }, drift = { 0, 0, 0 }; static double still; static int tick = -1;
@@ -157,14 +163,25 @@ public static class Psvr {
     if (held && Environment.TickCount - since > 900) { held = false; SetLook(!look); }
     if ((released & 8) != 0 && held) { held = false; center = true; }
   }
-  static double restX, restY; static int nextCheck; static bool game;
+  static double restX, restY, degrees; static int nextCheck, nextSend, nextNote, sentCount, refused; static bool game;
   static void Head(byte[] b) {
-    double[] d = Turn(b);
-    if (!look || Vr) { restX = restY = 0; return; }
-    int now = Environment.TickCount; if (now - nextCheck >= 0) { game = FullScreen(); nextCheck = now + 250; }
+    double[] d = Turn(b); int now = Environment.TickCount;
+    if (!look || Vr) { restX = restY = degrees = 0; sentCount = refused = 0; front = ""; nextNote = now + 4000; return; }
+    degrees += Math.Abs(d[0]) + Math.Abs(d[1]);
+    if (now - nextCheck >= 0) {
+      game = FullScreen(); nextCheck = now + 250;
+      string f = Front() + (game ? ", schermo intero" : ", NON a schermo intero: il mouse non si muove");
+      if (f != front) { front = f; Messages.Enqueue("davanti: " + f); }
+    }
+    if (now - nextNote >= 0) {
+      nextNote = now + 4000;
+      Messages.Enqueue("testa: " + degrees.ToString("0") + " gradi, inviati " + sentCount + " movimenti, rifiutati " + refused); degrees = 0; sentCount = refused = 0;
+    }
     if (!game) { restX = restY = 0; return; }
-    restX += d[0] * sens; restY += d[1] * sens; int x = (int)restX, y = (int)restY;
-    if (x != 0 || y != 0) { restX -= x; restY -= y; Move(x, y); }
+    restX += d[0] * sens; restY += d[1] * sens;
+    if (now - nextSend < 0) return;   // passi piu' grandi, al ritmo di un mouse normale
+    int x = (int)restX, y = (int)restY;
+    if (x != 0 || y != 0) { nextSend = now + 8; restX -= x; restY -= y; if (Move(x, y) == 1) sentCount++; else refused++; }
   }
   static void Listen() {
     var hid = new Guid("4d1e55b2-f16f-11cf-88cb-001111000030");
@@ -199,13 +216,13 @@ public static class Psvr {
       if (saveSens) { saveSens = false; try { Directory.CreateDirectory(System.IO.Path.GetDirectoryName(sensStore)); File.WriteAllText(sensStore, sens.ToString()); } catch (IOException) {} }
       if (beep) { beep = false; if (look) { Console.Beep(700, 120); Console.Beep(1100, 160); } else { Console.Beep(1100, 120); Console.Beep(600, 160); } }
       if (Vr || !(apply || center)) continue;
-      bool a = apply; apply = center = false; int s = look ? Math.Min(size, Small) : size;
+      bool a = apply; apply = center = false; int s = size; bool locked = look;   // bloccato = lo schermo resta davanti agli occhi, libero = fermo nella stanza
       nudge = a ? false : !nudge;   // stessa dimensione piu' o meno 1: il visore ricentra
       int send = nudge ? (s >= Max ? s - 1 : s + 1) : s;
       try {
         if (fresh) { Messages.Enqueue("schermo normale " + Try(new byte[] { 0x23, 0, 0xaa, 4, 0, 0, 0, 0 })); fresh = false; Thread.Sleep(1000); if (Vr) continue; }
-        string r = Try(new byte[] { 0x21, 0, 0xaa, 16, 0xC0, (byte)send, 50, 0x14, 0, 0, 0, 0, 0, 0, 0x20, 0, 0, 0, 1, 0 });
-        Messages.Enqueue((a ? "dimensione " : "ricentra, dimensione ") + send + " " + r);
+        string r = Try(new byte[] { 0x21, 0, 0xaa, 16, (byte)(locked ? 0x00 : 0xC0), (byte)send, 50, 0x14, 0, 0, 0, 0, 0, 0, 0x20, 0, 0, 0, 1, 0 });
+        Messages.Enqueue((a ? "dimensione " : "ricentra, dimensione ") + send + (locked ? " bloccato " : " ") + r);
         if (a) { Directory.CreateDirectory(System.IO.Path.GetDirectoryName(store)); File.WriteAllText(store, size.ToString()); }
       } catch (Exception e) { Messages.Enqueue("pulsanti ERRORE " + e.Message); }
       Thread.Sleep(350);   // mai comandi troppo ravvicinati
@@ -300,9 +317,12 @@ $last = Get-Date
 $pending = $server.GetContextAsync()
 try {
   # resta attivo finche' la pagina e' aperta o il visore e' acceso
-  $m = ''
+  $m = ''; $restart = $false; $started = (Get-Item -LiteralPath $PSCommandPath).LastWriteTime
   while ([Psvr]::Connected -or ((Get-Date) - $last).TotalSeconds -lt 180) {
     while ([Psvr]::Messages.TryDequeue([ref]$m)) { Log $m }
+    # programma aggiornato mentre era aperto: riparte da solo con la versione nuova
+    $f = Get-Item -LiteralPath $PSCommandPath -ErrorAction SilentlyContinue
+    if ($f -and $f.LastWriteTime -ne $started -and ((Get-Date) - $f.LastWriteTime).TotalSeconds -gt 3) { $restart = $true; break }
     if (-not $pending.Wait(1000)) { continue }
     $ctx = $pending.Result; $pending = $server.GetContextAsync()
     $code = 200; $type = 'application/json; charset=utf-8'; $body = [byte[]]@()
@@ -334,4 +354,5 @@ try {
       $ctx.Response.ContentLength64 = $body.Length; $ctx.Response.OutputStream.Write($body, 0, $body.Length)
     } catch { Log "richiesta: $($_.Exception.Message)" } finally { try { $ctx.Response.Close() } catch {} }
   }
-} finally { [Psvr]::Close(); $server.Stop(); Log 'chiuso' }
+} finally { [Psvr]::Close(); $server.Stop(); $server.Close(); Log 'chiuso' }
+if ($restart) { Start-Process powershell.exe -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$PSCommandPath`" -SoloComandi -Porta $Porta -Impostazioni `"$Impostazioni`"" }

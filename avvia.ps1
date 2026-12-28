@@ -78,13 +78,12 @@ public static class Psvr {
   public static volatile bool Vr, Connected;
   public static readonly ConcurrentQueue<string> Messages = new ConcurrentQueue<string>();
   const int Min = 26, Max = 80, Step = 4;
-  static volatile int size = 41; static volatile bool apply, center; static bool nudge; static string store;
+  static volatile int size = 69; static volatile bool apply, center; static bool nudge; static string store;
   public static void StartButtons(string sizeFile) {
     store = sizeFile; int v;
-    try { if (File.Exists(store) && int.TryParse(File.ReadAllText(store).Trim(), out v)) { size = Math.Max(Min, Math.Min(Max, v)); saved = true; } } catch (IOException) {}
+    try { if (File.Exists(store) && int.TryParse(File.ReadAllText(store).Trim(), out v)) { size = Math.Max(Min, Math.Min(Max, v)); } } catch (IOException) {}
     foreach (ThreadStart f in new ThreadStart[] { Listen, Work }) { var t = new Thread(f); t.IsBackground = true; t.Start(); }
   }
-  static bool saved;
   static void Listen() {
     var hid = new Guid("4d1e55b2-f16f-11cf-88cb-001111000030");
     while (true) {
@@ -93,7 +92,7 @@ public static class Psvr {
         if (p != null) {
           var h = CreateFileW(p, 0x80000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
           if (!h.IsInvalid) using (var fs = new FileStream(h, FileAccess.Read, 1, false)) {
-            Vr = false; Connected = true; if (saved) apply = true;
+            Vr = false; Connected = true; apply = true;
             var b = new byte[65]; int last = 0;
             while (fs.Read(b, 0, 65) == 65) {
               int down = b[1] & ~last; last = b[1];
@@ -118,7 +117,7 @@ public static class Psvr {
       try {
         Try(new byte[] { 0x21, 0, 0xaa, 16, 0xC0, (byte)send, 50, 0x14, 0, 0, 0, 0, 0, 0, 0x20, 0, 0, 0, 1, 0 });
         Messages.Enqueue((a ? "dimensione " : "ricentra, dimensione ") + send);
-        if (a) { Directory.CreateDirectory(System.IO.Path.GetDirectoryName(store)); File.WriteAllText(store, s.ToString()); saved = true; }
+        if (a) { Directory.CreateDirectory(System.IO.Path.GetDirectoryName(store)); File.WriteAllText(store, s.ToString()); }
       } catch (Exception e) { Messages.Enqueue("pulsanti ERRORE " + e.Message); }
       Thread.Sleep(350);   // mai comandi troppo ravvicinati
     }
@@ -139,7 +138,7 @@ function Save-Settings($text) {
   $out = [ordered]@{}
   if ($in.lingua -in 'it', 'en') { $out.lingua = $in.lingua }
   if ($in.formato -in 'sbs', 'ou', 'mono', 'sbs180', 'ou360') { $out.formato = $in.formato }
-  foreach ($n in @('vicinanza', 30, 150), @('profondita', -50, 50), @('altezza', 50, 220)) {
+  foreach ($n in @('vicinanza', 30, 150), @('profondita', -50, 50), @('altezza', 50, 220), @('nitidezza', 0, 100), @('occhi', 55, 71)) {
     $v = $in.($n[0]); if ($null -ne $v) { $out[$n[0]] = [Math]::Max($n[1], [Math]::Min($n[2], [int]$v)) }
   }
   foreach ($n in 'scambia', 'fisso') { $out[$n] = $in.$n -eq $true }

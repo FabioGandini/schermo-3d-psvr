@@ -79,7 +79,9 @@ This is the image sent to the headset, one half per eye. The curvature compensat
 | `+` `−` or mouse wheel | closer and farther |
 | `→` `←` | brings the image toward you or pushes it away |
 | `↑` `↓` | taller or shorter image |
-| `0` | resets depth and height |
+| `,` `.` | less or more sharpness |
+| `K` `L` | eye distance, 1 mm at a time: helps if you see double or your eyes get tired |
+| `0` | resets depth, height, sharpness and eye distance |
 | `S` | swaps the eyes, if depth looks inverted |
 | `Esc` | exits |
 

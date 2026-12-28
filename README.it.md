@@ -79,7 +79,9 @@ Questa è l'immagine che arriva al visore, una metà per occhio. La curvatura co
 | `+` `−` o rotella del mouse | avvicina e allontana |
 | `→` `←` | porta l'immagine verso di te o più lontano |
 | `↑` `↓` | immagine più alta o più bassa |
-| `0` | azzera profondità e altezza |
+| `,` `.` | meno o più nitidezza |
+| `K` `L` | distanza tra gli occhi, 1 mm alla volta: aiuta se vedi doppio o ti si affaticano gli occhi |
+| `0` | riporta profondità, altezza, nitidezza e distanza occhi ai valori iniziali |
 | `S` | scambia gli occhi, se la profondità sembra al contrario |
 | `Esc` | esce |
 

@@ -48,16 +48,18 @@
         <option value="ou360" data-t="ou360">VR 360° sopra/sotto</option>
       </select>
     </label>
-    <label><span data-t="near">Vicinanza</span> <input id="size" type="range" min="30" max="150" value="68"></label>
-    <label><span data-t="depth">Profondità</span> <input id="depth" type="range" min="-50" max="50" value="0"></label>
-    <label><span data-t="tall">Altezza</span> <input id="tall" type="range" min="50" max="220" value="100"></label>
+    <label><span data-t="near">Vicinanza</span> <input id="size" type="range" min="30" max="150" value="136"></label>
+    <label><span data-t="depth">Profondità</span> <input id="depth" type="range" min="-50" max="50" value="-6"></label>
+    <label><span data-t="tall">Altezza</span> <input id="tall" type="range" min="50" max="220" value="168"></label>
+    <label><span data-t="sharp">Nitidezza</span> <input id="sharp" type="range" min="0" max="100" value="0"></label>
+    <label><span data-t="ipd">Distanza occhi</span> <input id="ipd" type="range" min="55" max="71" value="63"> <output id="ipdOut" for="ipd">63 mm</output></label>
     <label><input id="swap" type="checkbox"> <span data-t="swap">Scambia gli occhi</span></label>
-    <label><input id="follow" type="checkbox"> <span data-t="follow">Schermo fisso davanti agli occhi</span></label>
+    <label><input id="follow" type="checkbox" checked> <span data-t="follow">Schermo fisso davanti agli occhi</span></label>
     <button id="bFile" data-t="file">Apri un file dal PC</button><input id="file" type="file" accept="video/*,.mkv" hidden>
   </div>
 
   <canvas id="view" width="1920" height="1080" aria-label="Anteprima dell'immagine inviata al visore"></canvas>
-  <p class="keys" id="keys"><kbd>R</kbd> rimette lo schermo davanti a te &nbsp; <kbd>+</kbd> <kbd>−</kbd> o rotella del mouse: avvicina e allontana &nbsp; <kbd>←</kbd> <kbd>→</kbd> profondità &nbsp; <kbd>↑</kbd> <kbd>↓</kbd> altezza &nbsp; <kbd>0</kbd> azzera profondità e altezza &nbsp; <kbd>S</kbd> scambia gli occhi &nbsp; <kbd>Esc</kbd> esce</p>
+  <p class="keys" id="keys"><kbd>R</kbd> rimette lo schermo davanti a te &nbsp; <kbd>+</kbd> <kbd>−</kbd> o rotella del mouse: avvicina e allontana &nbsp; <kbd>←</kbd> <kbd>→</kbd> profondità &nbsp; <kbd>↑</kbd> <kbd>↓</kbd> altezza &nbsp; <kbd>0</kbd> riporta profondità, altezza, nitidezza e distanza occhi ai valori iniziali &nbsp; <kbd>,</kbd> <kbd>.</kbd> nitidezza &nbsp; <kbd>K</kbd> <kbd>L</kbd> distanza occhi &nbsp; <kbd>S</kbd> scambia gli occhi &nbsp; <kbd>Esc</kbd> esce</p>
   <p class="keys" data-t="wire"></p>
   <details><summary data-t="tech">Dettagli tecnici</summary><pre id="info"></pre><pre id="log"></pre></details>
 </main>
@@ -71,6 +73,8 @@ const log = m => { $('log').textContent += m + '\n'; };
 /* ---------- Lingue ---------- */
 const TEXT = {
   it: {
+    "sharp": "Nitidezza",
+    "ipd": "Distanza occhi",
     "wire": "Pulsanti sul cavo del visore: muto ricentra lo schermo, + e − lo avvicinano e lo allontanano (e cambiano anche il volume delle cuffie). Funzionano anche nei giochi, con il visore come schermo normale: in quel caso puoi chiudere questa pagina.",
     "bDrv": "Installa driver",
     "drvMissing": "Manca il driver che accende il 3D: è già incluso in Windows, basta attivarlo una volta. Premi il pulsante e conferma la richiesta di amministratore.",
@@ -102,7 +106,7 @@ const TEXT = {
     "file": "Apri un file dal PC",
     "preview": "Anteprima dell'immagine inviata al visore",
     "tech": "Dettagli tecnici",
-    "keys": "<kbd>R</kbd> rimette lo schermo davanti a te &nbsp; <kbd>+</kbd> <kbd>−</kbd> o rotella del mouse: avvicina e allontana &nbsp; <kbd>←</kbd> <kbd>→</kbd> profondità &nbsp; <kbd>↑</kbd> <kbd>↓</kbd> altezza &nbsp; <kbd>0</kbd> azzera profondità e altezza &nbsp; <kbd>S</kbd> scambia gli occhi &nbsp; <kbd>Esc</kbd> esce",
+    "keys": "<kbd>R</kbd> rimette lo schermo davanti a te &nbsp; <kbd>+</kbd> <kbd>−</kbd> o rotella del mouse: avvicina e allontana &nbsp; <kbd>←</kbd> <kbd>→</kbd> profondità &nbsp; <kbd>↑</kbd> <kbd>↓</kbd> altezza &nbsp; <kbd>0</kbd> riporta profondità, altezza, nitidezza e distanza occhi ai valori iniziali &nbsp; <kbd>,</kbd> <kbd>.</kbd> nitidezza &nbsp; <kbd>K</kbd> <kbd>L</kbd> distanza occhi &nbsp; <kbd>S</kbd> scambia gli occhi &nbsp; <kbd>Esc</kbd> esce",
     "hidIcon": "Apri questa pagina dall'icona \"Schermo 3D PSVR\", altrimenti il 3D non si accende.",
     "hidCheck": "Visore collegato, controllo i sensori…",
     "hidNoCmd": "Visore trovato, ma non accetta comandi. Spegnilo, riaccendilo e premi di nuovo 1.",
@@ -130,6 +134,8 @@ const TEXT = {
     "info": "video {0}, ritaglio {1}, proporzioni {2}, altezza {3}%, formato {4}"
   },
   en: {
+    "sharp": "Sharpness",
+    "ipd": "Eye distance",
     "wire": "Buttons on the headset cable: mute centers the screen, + and − bring it closer or farther (and also change the earphone volume). They work in games too, with the headset as a normal display: in that case you can close this page.",
     "bDrv": "Install driver",
     "drvMissing": "The driver that turns 3D on is missing: it is built into Windows and only needs enabling once. Press the button and accept the administrator request.",
@@ -161,7 +167,7 @@ const TEXT = {
     "file": "Open a file from this PC",
     "preview": "Preview of the image sent to the headset",
     "tech": "Technical details",
-    "keys": "<kbd>R</kbd> puts the screen back in front of you &nbsp; <kbd>+</kbd> <kbd>−</kbd> or mouse wheel: closer and farther &nbsp; <kbd>←</kbd> <kbd>→</kbd> depth &nbsp; <kbd>↑</kbd> <kbd>↓</kbd> height &nbsp; <kbd>0</kbd> resets depth and height &nbsp; <kbd>S</kbd> swaps eyes &nbsp; <kbd>Esc</kbd> exits",
+    "keys": "<kbd>R</kbd> puts the screen back in front of you &nbsp; <kbd>+</kbd> <kbd>−</kbd> or mouse wheel: closer and farther &nbsp; <kbd>←</kbd> <kbd>→</kbd> depth &nbsp; <kbd>↑</kbd> <kbd>↓</kbd> height &nbsp; <kbd>0</kbd> resets depth, height, sharpness and eye distance &nbsp; <kbd>,</kbd> <kbd>.</kbd> sharpness &nbsp; <kbd>K</kbd> <kbd>L</kbd> eye distance &nbsp; <kbd>S</kbd> swaps eyes &nbsp; <kbd>Esc</kbd> exits",
     "hidIcon": "Open this page from the \"Schermo 3D PSVR\" icon, otherwise 3D will not turn on.",
     "hidCheck": "Headset connected, checking the sensors…",
     "hidNoCmd": "Headset found, but it does not accept commands. Turn it off and on, then press 1 again.",
@@ -397,14 +403,14 @@ void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); gl_Position = vec
 const FS = `#version 300 es
 precision highp float;
 uniform sampler2D tex; uniform vec2 res; uniform mat3 head; uniform vec4 crop;
-uniform int layout_, geom; uniform float swap, width, aspect, depth;
+uniform int layout_, geom; uniform float swap, width, aspect, depth, sharp, ipd;
 out vec4 color;
 const float PI = 3.14159265;
 vec2 locate(vec2 t, float eye, out float mask){
   vec3 d = head * normalize(vec3(t, -1.0));
   vec2 uv;
   if (geom == 0) {
-    vec3 o = head * vec3(eye * 0.0315, 0.0, 0.0);
+    vec3 o = head * vec3(eye * ipd * 0.0005, 0.0, 0.0);
     float k = (-3.0 - o.z) / d.z;
     vec3 h = o + d * k;
     uv = vec2(h.x / width + 0.5, 0.5 - h.y / (width / aspect));
@@ -429,9 +435,19 @@ void main(){
   vec2 r = (vec2(mod(p.x, half_), p.y) - vec2(half_, res.y) * 0.5) / (res.y * 1.1);
   float m = length(r), m2 = m * m;
   vec2 t = r * (0.75 - 0.01 * m + 0.75 * m2 + 3.8 * m2 * m2) * 2.199;
+  t.x -= eye * (ipd - 63.0) * 0.001745;   // 0,1 gradi per occhio ogni mm: allontana o avvicina le due immagini
   float a, b, c;
   vec2 ur = locate(t * 0.999, eye, a), ug = locate(t * 1.008, eye, b), ub = locate(t * 1.018, eye, c);
-  color = vec4(texture(tex, ur).r * a, texture(tex, ug).g * b, texture(tex, ub).b * c, 1.0);
+  float bias = -0.5 * sharp;
+  vec3 rgb = vec3(texture(tex, ur, bias).r, texture(tex, ug, bias).g, texture(tex, ub, bias).b);
+  if (sharp > 0.0) {   // maschera di contrasto sulla luminosita'
+    const vec3 L = vec3(0.299, 0.587, 0.114);
+    vec2 px = 1.0 / vec2(textureSize(tex, 0));
+    vec2 e = clamp(fwidth(ug), px, px * 4.0);
+    float near4 = dot(texture(tex, ug + vec2(e.x, 0.0)).rgb + texture(tex, ug - vec2(e.x, 0.0)).rgb + texture(tex, ug + vec2(0.0, e.y)).rgb + texture(tex, ug - vec2(0.0, e.y)).rgb, L) * 0.25;
+    rgb = clamp(rgb + clamp((dot(texture(tex, ug, bias).rgb, L) - near4) * sharp * 1.5, -0.25, 0.25), 0.0, 1.0);
+  }
+  color = vec4(rgb * vec3(a, b, c), 1.0);
 }`;
 function program() {
   const p = gl.createProgram();
@@ -445,7 +461,7 @@ function program() {
 }
 const prog = program(); gl.useProgram(prog); gl.bindVertexArray(gl.createVertexArray());
 const U = n => gl.getUniformLocation(prog, n);
-const u = Object.fromEntries(['res','head','crop','layout_','geom','swap','width','aspect','depth'].map(n => [n, U(n)]));
+const u = Object.fromEntries(['res','head','crop','layout_','geom','swap','width','aspect','depth','sharp','ipd'].map(n => [n, U(n)]));
 gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -493,6 +509,9 @@ function draw() {
   gl.uniform1f(u.aspect, aspect * 100 / $('tall').value);
   shape = [`${w}x${h}`, cr.map(v => v.toFixed(3)).join(' '), aspect.toFixed(2), $('tall').value, f];
   gl.uniform1f(u.depth, $('depth').value / 1000);
+  gl.uniform1f(u.sharp, $('sharp').value / 100);
+  gl.uniform1f(u.ipd, $('ipd').value);
+  if ($('ipdOut').value !== $('ipd').value + ' mm') $('ipdOut').value = $('ipd').value + ' mm';
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 draw();
@@ -525,7 +544,7 @@ addEventListener('pagehide', () => { send('vr/off'); });
 
 /* ---------- Tasti ---------- */
 /* Impostazioni: il programma di avvio le tiene in Documenti\Schermo 3D PSVR\impostazioni.json */
-const FIELDS = { vicinanza: 'size', profondita: 'depth', altezza: 'tall', formato: 'fmt', scambia: 'swap', fisso: 'follow' };
+const FIELDS = { vicinanza: 'size', profondita: 'depth', altezza: 'tall', nitidezza: 'sharp', occhi: 'ipd', formato: 'fmt', scambia: 'swap', fisso: 'follow' };
 const collect = () => { const o = { lingua: lang }; for (const k in FIELDS) { const e = $(FIELDS[k]); o[k] = e.type === 'checkbox' ? e.checked : e.type === 'range' ? +e.value : e.value; } return o; };
 function apply(o) {
   for (const k in FIELDS) if (o[k] !== undefined && o[k] !== null) { const e = $(FIELDS[k]); if (e.type === 'checkbox') e.checked = o[k] === true; else e.value = o[k]; }
@@ -560,7 +579,9 @@ addEventListener('keydown', e => {
   else if (k === '-') nudge('size', -4);
   else if ((k === 'arrowright' || k === 'arrowleft') && (document.fullscreenElement || !/INPUT|SELECT/.test(e.target.tagName))) { e.preventDefault(); nudge('depth', k === 'arrowright' ? 2 : -2); }
   else if ((k === 'arrowup' || k === 'arrowdown') && (document.fullscreenElement || !/INPUT|SELECT/.test(e.target.tagName))) { e.preventDefault(); nudge('tall', k === 'arrowup' ? 4 : -4); }
-  else if (k === '0') { $('depth').value = 0; $('tall').value = 100; save(); }
+  else if (k === '.' || k === ',') nudge('sharp', k === '.' ? 10 : -10);
+  else if (k === 'l' || k === 'k') nudge('ipd', k === 'l' ? 1 : -1);
+  else if (k === '0') { for (const id of ['depth', 'tall', 'sharp', 'ipd']) $(id).value = $(id).defaultValue; save(); }
   else if (k === 's' && !e.ctrlKey) { $('swap').checked = !$('swap').checked; save(); }
   else if (k === ' ' && !stream && vid.src && !/BUTTON|INPUT|SELECT/.test(e.target.tagName)) { e.preventDefault(); vid.paused ? vid.play() : vid.pause(); }
 });

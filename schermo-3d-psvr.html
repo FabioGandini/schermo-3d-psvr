@@ -12,6 +12,8 @@
   header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px 20px; margin-bottom:16px; }
   h1 { font-size:24px; margin:0; }
   .step { display:grid; grid-template-columns:220px 1fr; gap:16px; align-items:center; background:var(--box); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:10px; }
+  .step[hidden] { display:none; }
+  button:disabled { opacity:.5; cursor:default; }
   .step p { margin:0; color:var(--dim); }
   .step p.ok { color:var(--ok); } .step p.bad { color:var(--bad); }
   button, select { font:inherit; color:var(--text); background:#2a3242; border:1px solid var(--line); border-radius:8px; padding:10px 14px; cursor:pointer; }
@@ -31,6 +33,7 @@
 <main>
   <header><h1 data-t="title">Schermo 3D PSVR</h1><label><span data-t="lang">Lingua</span> <select id="lang"><option value="it" lang="it">Italiano</option><option value="en" lang="en">English</option></select></label></header>
 
+  <div class="step" id="driver" hidden><button id="bDrv" data-t="bDrv">Installa driver</button><p id="sDrv" role="status"></p></div>
   <div class="step"><button id="bHid" data-t="b1">1. Collega il visore</button><p id="sHid">Accendi il visore, poi scegli "PS VR" nella finestra che si apre.</p></div>
   <div class="step"><button id="bTab" data-t="b2">2. Scegli il film</button><p id="sTab">Avvia prima il film nel sito, poi scegli qui la sua scheda.</p></div>
   <div class="step"><button id="bGo" data-t="b3">3. Guarda nel visore</button><p id="sGo">Passa a schermo intero sul visore e attiva il 3D.</p></div>
@@ -67,6 +70,14 @@ const log = m => { $('log').textContent += m + '\n'; };
 /* ---------- Lingue ---------- */
 const TEXT = {
   it: {
+    "bDrv": "Installa driver",
+    "drvMissing": "Manca il driver che accende il 3D: è già incluso in Windows, basta attivarlo una volta. Premi il pulsante e conferma la richiesta di amministratore.",
+    "drvAsk": "Conferma la richiesta di amministratore di Windows. Se non la vedi, cerca l'icona lampeggiante sulla barra delle applicazioni.",
+    "drvWork": "Installazione in corso, non spegnere il visore…",
+    "drvCycle": "Driver installato. Ora spegni e riaccendi il visore.",
+    "drvOk": "Driver installato e attivo. Prosegui con il passo 1.",
+    "drvNo": "Installazione annullata. Premi di nuovo il pulsante quando vuoi.",
+    "drvFail": "Installazione non riuscita. {x}",
     "title": "Schermo 3D PSVR",
     "lang": "Lingua",
     "b1": "1. Collega il visore",
@@ -117,6 +128,14 @@ const TEXT = {
     "info": "video {0}, ritaglio {1}, proporzioni {2}, altezza {3}%, formato {4}"
   },
   en: {
+    "bDrv": "Install driver",
+    "drvMissing": "The driver that turns 3D on is missing: it is built into Windows and only needs enabling once. Press the button and accept the administrator request.",
+    "drvAsk": "Accept the Windows administrator request. If you do not see it, look for the flashing icon on the taskbar.",
+    "drvWork": "Installing, do not turn off the headset…",
+    "drvCycle": "Driver installed. Now turn the headset off and on again.",
+    "drvOk": "Driver installed and active. Continue with step 1.",
+    "drvNo": "Installation cancelled. Press the button again when you want.",
+    "drvFail": "Installation failed. {x}",
     "title": "PSVR 3D Screen",
     "lang": "Language",
     "b1": "1. Connect the headset",
@@ -194,6 +213,30 @@ async function send(cmd) {
 if (location.protocol === 'file:') say('sHid', 'hidIcon', 'bad');
 else setInterval(() => send('ping'), 20000);
 
+/* Driver del canale comandi: il riquadro compare solo se c'è qualcosa da fare */
+let drvTimer = 0, drvBusy = false, drvCancelled = false;
+async function checkDriver() {
+  clearTimeout(drvTimer);
+  if (location.protocol === 'file:' || drvBusy) return;
+  let state = null;
+  try { state = await (await fetch('/driver', { method: 'POST', headers: { 'X-PSVR': '1' } })).json(); } catch (e) {}
+  if (drvBusy) return;
+  const st = state && state.stato, open = !$('driver').hidden;
+  $('bDrv').disabled = st !== 'manca';
+  if (st === 'manca') { $('driver').hidden = false; if (state.errore) say('sDrv', 'drvFail', 'bad', state.errore); else say('sDrv', drvCancelled ? 'drvNo' : 'drvMissing', 'bad'); }
+  else if (st === 'installazione') { $('driver').hidden = false; say('sDrv', 'drvWork'); }
+  else if (st === 'riaccendi' || (st === 'spento' && open)) { $('driver').hidden = false; say('sDrv', 'drvCycle', 'bad'); }
+  else if (st === 'ok' && open) say('sDrv', 'drvOk', 'ok');
+  if (st && st !== 'ok') drvTimer = setTimeout(checkDriver, st === 'installazione' ? 2000 : 5000);
+}
+$('bDrv').onclick = async () => {
+  drvBusy = true; clearTimeout(drvTimer); $('bDrv').disabled = true; say('sDrv', 'drvAsk');
+  let r = { ok: false };
+  try { r = await (await fetch('/driver/installa', { method: 'POST', headers: { 'X-PSVR': '1' } })).json(); } catch (e) {}
+  drvBusy = false; drvCancelled = !r.ok; checkDriver();
+};
+checkDriver();
+
 async function useDevices(list) {
   hidDevices = [];
   for (const d of list.filter(d => d.vendorId === VID && d.productId === PID && d.collections.some(c => c.usagePage === 0xff01))) {
@@ -209,7 +252,7 @@ async function useDevices(list) {
   const ok = await send('accendi');
   say('sHid', 'hidCheck');
   setTimeout(() => {
-    if (!ok) say('sHid', 'hidNoCmd', 'bad');
+    if (!ok) { say('sHid', 'hidNoCmd', 'bad'); checkDriver(); }
     else if (packets) say('sHid', 'hidOk', 'ok');
     else say('sHid', 'hidNoSens', 'bad');
   }, 2500);
@@ -227,7 +270,7 @@ $('bHid').onclick = async () => {
 if (navigator.hid) {
   navigator.hid.getDevices().then(l => l.length && useDevices(l));
   navigator.hid.ondisconnect = e => {
-    if (hidDevices.includes(e.device)) { hidDevices = hidDevices.filter(d => d !== e.device); say('sHid', 'hidGone', 'bad'); }
+    if (hidDevices.includes(e.device)) { hidDevices = hidDevices.filter(d => d !== e.device); say('sHid', 'hidGone', 'bad'); checkDriver(); }
   };
 }
 

@@ -38,6 +38,7 @@ public static class Psvr {
     }
     SetupDiDestroyDeviceInfoList(s); return r;
   }
+  public static bool Ready() { return Path() != null; }
   public static void Close() { if (usb != IntPtr.Zero) WinUsb_Free(usb); usb = IntPtr.Zero; if (file != null) file.Close(); file = null; }
   static void Open() {
     if (usb != IntPtr.Zero) return;
@@ -89,6 +90,32 @@ function Save-Settings($text) {
   [IO.File]::WriteAllText($setFile, ($out | ConvertTo-Json))
 }
 
+# Driver del canale comandi: spento | manca | installazione | riaccendi | ok
+$guid = '{5f2f3c1e-7a0b-4b52-9d0f-3d5c9b1e0a55}'
+$script:setup = $null
+function Driver-State {
+  if ($script:setup -and -not $script:setup.HasExited) { return @{ ok = $true; stato = 'installazione' } }
+  $dev = @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -match '^USB\\VID_054C&PID_09AF&MI_05\\' })
+  if (-not $dev.Count) { return @{ ok = $true; stato = 'spento' } }
+  $id = $dev[0].InstanceId
+  $svc = (Get-PnpDeviceProperty -InstanceId $id -KeyName DEVPKEY_Device_Service -ErrorAction SilentlyContinue).Data
+  $ids = (Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Enum\$id\Device Parameters" -ErrorAction SilentlyContinue).DeviceInterfaceGUIDs
+  if ($svc -ne 'WinUSB' -or $ids -notcontains $guid) {
+    $why = ''
+    if ($script:setup) { $why = [string](Get-Content (Join-Path $PSScriptRoot 'driver-log.txt') -Encoding UTF8 -ErrorAction SilentlyContinue | Where-Object { $_ -match '^(ERRORE|ERROR): ' } | Select-Object -Last 1) }
+    return @{ ok = $true; stato = 'manca'; errore = $why }
+  }
+  if ([Psvr]::Ready()) { return @{ ok = $true; stato = 'ok' } }
+  return @{ ok = $true; stato = 'riaccendi' }
+}
+function Install-Driver {
+  if ($script:setup -and -not $script:setup.HasExited) { return @{ ok = $true } }
+  [Psvr]::Close()
+  $file = Join-Path $PSScriptRoot 'installa-driver.ps1'
+  try { $script:setup = Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -PassThru -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$file`""; Log 'installazione driver avviata'; return @{ ok = $true } }
+  catch { Log "installazione driver non avviata: $($_.Exception.Message)"; return @{ ok = $false; info = 'annullata' } }
+}
+
 function Command($name) {
   switch ($name) {
     'accendi' { [Psvr]::Send(0x17, 1) }
@@ -126,6 +153,8 @@ try {
       } elseif ($ctx.Request.HttpMethod -eq 'POST' -and $ctx.Request.Headers['X-PSVR'] -eq '1') {
         $last = Get-Date
         if ($path -eq 'ping') { $r = @{ ok = $true } }
+        elseif ($path -eq 'driver') { $r = Driver-State }
+        elseif ($path -eq 'driver/installa') { $r = Install-Driver; $last = Get-Date }
         elseif ($path -eq 'impostazioni') {
           try { Save-Settings (New-Object IO.StreamReader($ctx.Request.InputStream, [Text.Encoding]::UTF8)).ReadToEnd(); $r = @{ ok = $true } }
           catch { Log "impostazioni ERRORE $($_.Exception.Message)"; $r = @{ ok = $false; info = $_.Exception.Message } }

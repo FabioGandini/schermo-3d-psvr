@@ -25,26 +25,26 @@ No Steam, SteamVR, controllers or extra downloads needed.
 
 ## 2. Install (only once)
 
-1. Copy all the files to a permanent folder that you will not move later.
-2. Close any page or program that is using the headset, then turn the headset on.
-3. Open PowerShell **as administrator** in that folder and run:
-
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\installa-driver.ps1
-   ```
-
-   It must end with `DONE`. If it also mentions a restart, step 4 is enough.
-
-4. **Turn the headset off and on again**: the driver only becomes active then.
-5. Create the desktop icon (no administrator rights needed):
+1. Download the files with **Code → Download ZIP** and extract them to a permanent folder that you will not move later.
+2. Open PowerShell in that folder and create the desktop icon:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\crea-icona.ps1
    ```
 
+3. Close any program that is using the headset, turn it on and double-click the **Schermo 3D PSVR** icon.
+4. If the driver is missing, **Install driver** appears at the top. Press it and accept the Windows administrator request.
+5. When the page asks for it, **turn the headset off and on again**.
+
+If the button does not work, you can install the driver by hand from PowerShell **as administrator**, with the headset on:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\installa-driver.ps1
+```
+
 **What changes on your PC:** the script assigns the WinUSB driver, which is built into Windows, only to the PSVR command channel
 (USB `054C:09AF`, interface 5). With the standard driver that channel is read-only and 3D cannot be turned on.
-Display, audio and sensors are left alone. The driver applies to the USB port in use: if you change port, repeat steps 2-4.
+Display, audio and sensors are left alone. The driver applies to the USB port in use: if you change port, the button appears again.
 
 ## 3. Watch a video
 
@@ -91,7 +91,7 @@ Closeness and height have no effect in the VR 180° and 360° formats.
 
 | Problem | What to do |
 |---|---|
-| "It does not accept commands" | Turn the headset off and on, then press 1 again. If it persists, install the driver again on the USB port in use. |
+| "It does not accept commands" | Turn the headset off and on, then press 1 again. If **Install driver** appears, press it. |
 | The device list is empty | The headset is off or the USB cable is unplugged. |
 | "The headset is in use" | Close SteamVR, iVRy or other windows of this page. |
 | "I cannot find the headset display" | Turn on the headset, press `Win+P` and choose Extend. |
@@ -114,7 +114,7 @@ iVRy and similar programs may need this restore first.
 
 ## How it works
 
-- `avvia.ps1` starts a small service reachable only from this PC (`localhost:47853`), serves the page, saves the settings and sends commands to the headset through WinUSB. It closes by itself about 3 minutes after the page is closed.
+- `avvia.ps1` starts a small service reachable only from this PC (`localhost:47853`), serves the page, checks the driver, saves the settings and sends commands to the headset through WinUSB. It closes by itself about 3 minutes after the page is closed.
 - `schermo-3d-psvr.html` captures the Chrome tab, reads the sensors with WebHID and draws the image for both eyes with WebGL.
 
 ## Credits

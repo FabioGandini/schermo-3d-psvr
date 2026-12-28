@@ -25,26 +25,26 @@ Non servono Steam, SteamVR, controller o programmi da scaricare.
 
 ## 2. Installare (una volta sola)
 
-1. Copia tutti i file in una cartella stabile, da non spostare più.
-2. Chiudi le pagine e i programmi che usano il visore, poi accendilo.
-3. Apri PowerShell **come amministratore** in quella cartella ed esegui:
-
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\installa-driver.ps1
-   ```
-
-   Alla fine deve comparire `FATTO`. Se compare anche che serve un riavvio, basta il punto 4.
-
-4. **Spegni e riaccendi il visore**: solo allora il driver diventa attivo.
-5. Crea l'icona sul desktop (qui non serve essere amministratore):
+1. Scarica i file con **Code → Download ZIP** ed estraili in una cartella stabile, da non spostare più.
+2. Apri PowerShell in quella cartella e crea l'icona sul desktop:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\crea-icona.ps1
    ```
 
+3. Chiudi i programmi che usano il visore, accendilo e fai doppio clic sull'icona **Schermo 3D PSVR**.
+4. Se manca il driver, in alto compare **Installa driver**. Premilo e conferma la richiesta di amministratore di Windows.
+5. Quando la pagina lo chiede, **spegni e riaccendi il visore**.
+
+Se il pulsante non funziona, puoi installare il driver a mano da PowerShell **come amministratore**, a visore acceso:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\installa-driver.ps1
+```
+
 **Cosa cambia sul PC:** lo script assegna il driver WinUSB, già incluso in Windows, solo al canale comandi del PSVR
 (USB `054C:09AF`, interfaccia 5). Con il driver standard quel canale è in sola lettura e il 3D non si può accendere.
-Schermo, audio e sensori non vengono toccati. Il driver vale per la porta USB usata: se la cambi, ripeti i punti 2-4.
+Schermo, audio e sensori non vengono toccati. Il driver vale per la porta USB usata: se la cambi, il pulsante ricompare.
 
 ## 3. Guardare un video
 
@@ -91,7 +91,7 @@ Nei formati VR 180° e 360° vicinanza e altezza non hanno effetto.
 
 | Problema | Cosa fare |
 |---|---|
-| "Non accetta comandi" | Spegni e riaccendi il visore, poi premi di nuovo 1. Se continua, ripeti l'installazione del driver sulla porta USB in uso. |
+| "Non accetta comandi" | Spegni e riaccendi il visore, poi premi di nuovo 1. Se compare **Installa driver**, premilo. |
 | L'elenco dei dispositivi è vuoto | Il visore è spento oppure il cavo USB è scollegato. |
 | "Il visore è occupato" | Chiudi SteamVR, iVRy o altre finestre di questa pagina. |
 | "Non vedo lo schermo del visore" | Accendi il visore, premi `Win+P` e scegli Estendi. |
@@ -114,7 +114,7 @@ iVRy e programmi simili potrebbero richiedere prima questo ripristino.
 
 ## Come funziona
 
-- `avvia.ps1` apre un piccolo servizio raggiungibile solo da questo PC (`localhost:47853`), mostra la pagina, salva le impostazioni e invia i comandi al visore tramite WinUSB. Si chiude da solo circa 3 minuti dopo la chiusura della pagina.
+- `avvia.ps1` apre un piccolo servizio raggiungibile solo da questo PC (`localhost:47853`), mostra la pagina, controlla il driver, salva le impostazioni e invia i comandi al visore tramite WinUSB. Si chiude da solo circa 3 minuti dopo la chiusura della pagina.
 - `schermo-3d-psvr.html` cattura la scheda di Chrome, legge i sensori con WebHID e disegna l'immagine per i due occhi con WebGL.
 
 ## Crediti

@@ -58,6 +58,7 @@
 
   <canvas id="view" width="1920" height="1080" aria-label="Anteprima dell'immagine inviata al visore"></canvas>
   <p class="keys" id="keys"><kbd>R</kbd> rimette lo schermo davanti a te &nbsp; <kbd>+</kbd> <kbd>−</kbd> o rotella del mouse: avvicina e allontana &nbsp; <kbd>←</kbd> <kbd>→</kbd> profondità &nbsp; <kbd>↑</kbd> <kbd>↓</kbd> altezza &nbsp; <kbd>0</kbd> azzera profondità e altezza &nbsp; <kbd>S</kbd> scambia gli occhi &nbsp; <kbd>Esc</kbd> esce</p>
+  <p class="keys" data-t="wire"></p>
   <details><summary data-t="tech">Dettagli tecnici</summary><pre id="info"></pre><pre id="log"></pre></details>
 </main>
 <video id="vid" muted playsinline hidden></video>
@@ -70,6 +71,7 @@ const log = m => { $('log').textContent += m + '\n'; };
 /* ---------- Lingue ---------- */
 const TEXT = {
   it: {
+    "wire": "Pulsanti sul cavo del visore: muto ricentra lo schermo, + e − lo avvicinano e lo allontanano (e cambiano anche il volume delle cuffie). Funzionano anche nei giochi, con il visore come schermo normale: in quel caso puoi chiudere questa pagina.",
     "bDrv": "Installa driver",
     "drvMissing": "Manca il driver che accende il 3D: è già incluso in Windows, basta attivarlo una volta. Premi il pulsante e conferma la richiesta di amministratore.",
     "drvAsk": "Conferma la richiesta di amministratore di Windows. Se non la vedi, cerca l'icona lampeggiante sulla barra delle applicazioni.",
@@ -128,6 +130,7 @@ const TEXT = {
     "info": "video {0}, ritaglio {1}, proporzioni {2}, altezza {3}%, formato {4}"
   },
   en: {
+    "wire": "Buttons on the headset cable: mute centers the screen, + and − bring it closer or farther (and also change the earphone volume). They work in games too, with the headset as a normal display: in that case you can close this page.",
     "bDrv": "Install driver",
     "drvMissing": "The driver that turns 3D on is missing: it is built into Windows and only needs enabling once. Press the button and accept the administrator request.",
     "drvAsk": "Accept the Windows administrator request. If you do not see it, look for the flashing icon on the taskbar.",
@@ -314,6 +317,8 @@ function onReport(e) {
   }
   const b = v.getUint8(0);
   if ((b & 8) && !(lastButtons & 8)) recenter(); // tasto microfono sul cavo
+  if ((b & 2) && !(lastButtons & 2)) nudge('size', 4);  // tasti volume sul cavo
+  if ((b & 4) && !(lastButtons & 4)) nudge('size', -4);
   lastButtons = b;
 }
 const recenter = () => { q0 = q.slice(); };

@@ -83,7 +83,26 @@ Questa è l'immagine che arriva al visore, una metà per occhio. La curvatura co
 | `S` | scambia gli occhi, se la profondità sembra al contrario |
 | `Esc` | esce |
 
-Lingua, formato e regolazioni vengono salvati in `Documenti\Schermo 3D PSVR\impostazioni.json`. Per ripartire da zero, cancella quel file a pagina chiusa.
+### Pulsanti sul cavo del visore
+
+| Pulsante | Effetto |
+|---|---|
+| muto (microfono) | rimette lo schermo davanti a te |
+| `+` `−` | avvicina e allontana lo schermo |
+
+`+` e `−` continuano anche a cambiare il volume delle cuffie del visore.
+
+## 4. Giocare con il visore come schermo normale
+
+1. Accendi il visore e fai doppio clic sull'icona **Schermo 3D PSVR**. Puoi chiudere subito la pagina: i passi 1, 2 e 3 non servono.
+2. Nelle impostazioni grafiche del gioco scegli il visore come schermo, a 1920×1080.
+3. Usa i pulsanti sul cavo per centrare e avvicinare lo schermo.
+
+L'immagine è in 2D e girando la testa non si muove la visuale del gioco. Ogni cambio di dimensione ricentra anche lo schermo.
+
+## Impostazioni salvate
+
+Lingua, formato e regolazioni vengono salvati in `Documenti\Schermo 3D PSVR\impostazioni.json`. Per ripartire da zero, cancella quel file a pagina chiusa. La dimensione dello schermo per i giochi è in `dimensione-schermo.txt`, nella stessa cartella.
 
 Nei formati VR 180° e 360° vicinanza e altezza non hanno effetto.
 
@@ -114,7 +133,7 @@ iVRy e programmi simili potrebbero richiedere prima questo ripristino.
 
 ## Come funziona
 
-- `avvia.ps1` apre un piccolo servizio raggiungibile solo da questo PC (`localhost:47853`), mostra la pagina, controlla il driver, salva le impostazioni e invia i comandi al visore tramite WinUSB. Si chiude da solo circa 3 minuti dopo la chiusura della pagina.
+- `avvia.ps1` apre un piccolo servizio raggiungibile solo da questo PC (`localhost:47853`), mostra la pagina, controlla il driver, salva le impostazioni e invia i comandi al visore tramite WinUSB. Legge anche i pulsanti sul cavo. Si chiude da solo circa 3 minuti dopo che hai chiuso la pagina e spento il visore.
 - `schermo-3d-psvr.html` cattura la scheda di Chrome, legge i sensori con WebHID e disegna l'immagine per i due occhi con WebGL.
 
 ## Crediti

@@ -1,5 +1,6 @@
 # Avvia "Schermo 3D PSVR": apre la pagina in Chrome e passa al visore i comandi
-# accendi / 3D attivo / 3D spento. Ascolta solo su questo PC e si chiude da solo.
+# accendi / 3D attivo / 3D spento. Ascolta solo su questo PC e si chiude da solo
+# circa 3 minuti dopo aver chiuso la pagina e spento il visore.
 param([switch]$SoloComandi, [string]$Prova, [int]$Porta = 47853,
   [string]$Impostazioni = (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Schermo 3D PSVR'))
 $ErrorActionPreference = 'Stop'
@@ -9,7 +10,7 @@ $log = Join-Path $PSScriptRoot 'avvio-log.txt'
 function Log($m) { try { Add-Content -Path $log -Value "$(Get-Date -Format HH:mm:ss) $m" -Encoding UTF8 } catch {} }
 
 Add-Type -TypeDefinition @'
-using System; using System.Runtime.InteropServices; using Microsoft.Win32.SafeHandles;
+using System; using System.IO; using System.Threading; using System.Collections.Concurrent; using System.Runtime.InteropServices; using Microsoft.Win32.SafeHandles;
 public static class Psvr {
   static readonly Guid G = new Guid("5f2f3c1e-7a0b-4b52-9d0f-3d5c9b1e0a55");
   [StructLayout(LayoutKind.Sequential)] struct Ifd { public int cb; public Guid g; public int f; public IntPtr r; }
@@ -27,28 +28,32 @@ public static class Psvr {
   [DllImport("winusb.dll",SetLastError=true)] static extern bool WinUsb_ReadPipe(IntPtr w, byte id, byte[] b, int n, out int done, IntPtr o);
   static SafeFileHandle file; static IntPtr usb = IntPtr.Zero; static byte pin, pout;
 
-  static string Path() {
-    Guid g = G; IntPtr s = SetupDiGetClassDevsW(ref g, IntPtr.Zero, IntPtr.Zero, 0x12); string r = null;
+  static string Path() { return Find(G, null); }
+  static string Find(Guid g, string part) {
+    IntPtr s = SetupDiGetClassDevsW(ref g, IntPtr.Zero, IntPtr.Zero, 0x12); string r = null;
     var d = new Ifd(); d.cb = Marshal.SizeOf(typeof(Ifd));
-    if (SetupDiEnumDeviceInterfaces(s, IntPtr.Zero, ref g, 0, ref d)) {
+    for (int k = 0; r == null && SetupDiEnumDeviceInterfaces(s, IntPtr.Zero, ref g, k, ref d); k++) {
       int n; SetupDiGetDeviceInterfaceDetailW(s, ref d, IntPtr.Zero, 0, out n, IntPtr.Zero);
       IntPtr b = Marshal.AllocHGlobal(n); Marshal.WriteInt32(b, 8);
       if (SetupDiGetDeviceInterfaceDetailW(s, ref d, b, n, out n, IntPtr.Zero)) r = Marshal.PtrToStringUni(b + 4);
       Marshal.FreeHGlobal(b);
+      if (part != null && r != null && r.IndexOf(part, StringComparison.OrdinalIgnoreCase) < 0) r = null;
     }
     SetupDiDestroyDeviceInfoList(s); return r;
   }
   public static bool Ready() { return Path() != null; }
-  public static void Close() { if (usb != IntPtr.Zero) WinUsb_Free(usb); usb = IntPtr.Zero; if (file != null) file.Close(); file = null; }
+  static readonly object gate = new object();
+  public static void Close() { lock (gate) { Shut(); } }
+  static void Shut() { if (usb != IntPtr.Zero) WinUsb_Free(usb); usb = IntPtr.Zero; if (file != null) file.Close(); file = null; }
   static void Open() {
     if (usb != IntPtr.Zero) return;
     string p = Path(); if (p == null) throw new Exception("canale comandi non presente: visore spento o driver non attivo / command channel not found: headset off or driver not active");
     file = CreateFileW(p, 0xC0000000, 3, IntPtr.Zero, 3, 0x40000080, IntPtr.Zero);
     if (file.IsInvalid) { int e = Marshal.GetLastWin32Error(); file = null; throw new Exception("canale occupato / channel busy, error " + e); }
-    if (!WinUsb_Initialize(file, out usb)) { int e = Marshal.GetLastWin32Error(); usb = IntPtr.Zero; Close(); throw new Exception("WinUSB non pronto / not ready, error " + e); }
+    if (!WinUsb_Initialize(file, out usb)) { int e = Marshal.GetLastWin32Error(); usb = IntPtr.Zero; Shut(); throw new Exception("WinUSB non pronto / not ready, error " + e); }
     pin = pout = 0; Pipe q;
     for (byte i = 0; WinUsb_QueryPipe(usb, 0, i, out q); i++) if ((q.id & 0x80) != 0) pin = q.id; else pout = q.id;
-    if (pout == 0) { Close(); throw new Exception("uscita comandi non trovata / command output not found"); }
+    if (pout == 0) { Shut(); throw new Exception("uscita comandi non trovata / command output not found"); }
     uint t = 1000; WinUsb_SetPipePolicy(usb, pout, 3, 4, ref t);
     if (pin != 0) { t = 60; WinUsb_SetPipePolicy(usb, pin, 3, 4, ref t); }
   }
@@ -63,8 +68,60 @@ public static class Psvr {
     return "sent " + n + " bytes to 0x" + pout.ToString("x") + ", reply:" + Drain();
   }
   public static string Send(byte id, byte on) {
-    var c = new byte[] { id, 0, 0xaa, 4, on, 0, 0, 0 };
-    try { return Once(c); } catch (Exception) { Close(); return Once(c); }   // un secondo tentativo dopo riaccensione
+    if (id == 0x23) Vr = on == 1;
+    return Try(new byte[] { id, 0, 0xaa, 4, on, 0, 0, 0 });
+  }
+  static string Try(byte[] c) { lock (gate) { try { return Once(c); } catch (Exception) { Shut(); return Once(c); } } }   // un secondo tentativo dopo riaccensione
+
+  // Pulsanti sul cavo, quando il visore fa da schermo normale: muto ricentra, + e - avvicinano e allontanano.
+  // Nei film 3D ci pensa la pagina. Ogni cambio di dimensione fa anche ricentrare lo schermo.
+  public static volatile bool Vr, Connected;
+  public static readonly ConcurrentQueue<string> Messages = new ConcurrentQueue<string>();
+  const int Min = 26, Max = 80, Step = 4;
+  static volatile int size = 41; static volatile bool apply, center; static bool nudge; static string store;
+  public static void StartButtons(string sizeFile) {
+    store = sizeFile; int v;
+    try { if (File.Exists(store) && int.TryParse(File.ReadAllText(store).Trim(), out v)) { size = Math.Max(Min, Math.Min(Max, v)); saved = true; } } catch (IOException) {}
+    foreach (ThreadStart f in new ThreadStart[] { Listen, Work }) { var t = new Thread(f); t.IsBackground = true; t.Start(); }
+  }
+  static bool saved;
+  static void Listen() {
+    var hid = new Guid("4d1e55b2-f16f-11cf-88cb-001111000030");
+    while (true) {
+      try {
+        string p = Find(hid, "vid_054c&pid_09af&mi_04");
+        if (p != null) {
+          var h = CreateFileW(p, 0x80000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
+          if (!h.IsInvalid) using (var fs = new FileStream(h, FileAccess.Read, 1, false)) {
+            Vr = false; Connected = true; if (saved) apply = true;
+            var b = new byte[65]; int last = 0;
+            while (fs.Read(b, 0, 65) == 65) {
+              int down = b[1] & ~last; last = b[1];
+              if (down == 0 || Vr) continue;
+              if ((down & 2) != 0) { size = Math.Min(Max, size + Step); apply = true; }
+              if ((down & 4) != 0) { size = Math.Max(Min, size - Step); apply = true; }
+              if ((down & 8) != 0) center = true;
+            }
+          }
+        }
+      } catch (Exception) {}   // visore spento o scollegato: riprova
+      Connected = false; Thread.Sleep(2000);
+    }
+  }
+  static void Work() {
+    while (true) {
+      Thread.Sleep(50);
+      if (Vr || !(apply || center)) continue;
+      bool a = apply; apply = center = false; int s = size;
+      nudge = a ? false : !nudge;   // stessa dimensione piu' o meno 1: il visore ricentra
+      int send = nudge ? (s >= Max ? s - 1 : s + 1) : s;
+      try {
+        Try(new byte[] { 0x21, 0, 0xaa, 16, 0xC0, (byte)send, 50, 0x14, 0, 0, 0, 0, 0, 0, 0x20, 0, 0, 0, 1, 0 });
+        Messages.Enqueue((a ? "dimensione " : "ricentra, dimensione ") + send);
+        if (a) { Directory.CreateDirectory(System.IO.Path.GetDirectoryName(store)); File.WriteAllText(store, s.ToString()); saved = true; }
+      } catch (Exception e) { Messages.Enqueue("pulsanti ERRORE " + e.Message); }
+      Thread.Sleep(350);   // mai comandi troppo ravvicinati
+    }
   }
 }
 '@
@@ -136,11 +193,15 @@ $server = New-Object System.Net.HttpListener
 $server.Prefixes.Add($base)
 try { $server.Start() } catch { Open-Page; return }   # gia' avviato: riapri solo la pagina
 Set-Content -Path $log -Value "avvio $(Get-Date -Format s)" -Encoding UTF8
+[Psvr]::StartButtons((Join-Path $Impostazioni 'dimensione-schermo.txt'))
 Open-Page
 $last = Get-Date
 $pending = $server.GetContextAsync()
 try {
-  while (((Get-Date) - $last).TotalSeconds -lt 180) {
+  # resta attivo finche' la pagina e' aperta o il visore e' acceso
+  $m = ''
+  while ([Psvr]::Connected -or ((Get-Date) - $last).TotalSeconds -lt 180) {
+    while ([Psvr]::Messages.TryDequeue([ref]$m)) { Log $m }
     if (-not $pending.Wait(1000)) { continue }
     $ctx = $pending.Result; $pending = $server.GetContextAsync()
     $code = 200; $type = 'application/json; charset=utf-8'; $body = [byte[]]@()

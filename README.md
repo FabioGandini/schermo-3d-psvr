@@ -83,7 +83,26 @@ This is the image sent to the headset, one half per eye. The curvature compensat
 | `S` | swaps the eyes, if depth looks inverted |
 | `Esc` | exits |
 
-Language, format and adjustments are saved in `Documents\Schermo 3D PSVR\impostazioni.json`. To start over, delete that file while the page is closed.
+### Buttons on the headset cable
+
+| Button | Effect |
+|---|---|
+| mute (microphone) | puts the screen back in front of you |
+| `+` `−` | brings the screen closer or farther |
+
+`+` and `−` also keep changing the volume of the headset earphones.
+
+## 4. Play games with the headset as a normal display
+
+1. Turn on the headset and double-click the **Schermo 3D PSVR** icon. You can close the page right away: steps 1, 2 and 3 are not needed.
+2. In the game's graphics settings choose the headset as the display, at 1920×1080.
+3. Use the buttons on the cable to center the screen and bring it closer.
+
+The image is 2D and turning your head does not move the game camera. Every size change also centers the screen.
+
+## Saved settings
+
+Language, format and adjustments are saved in `Documents\Schermo 3D PSVR\impostazioni.json`. To start over, delete that file while the page is closed. The screen size for games is in `dimensione-schermo.txt`, in the same folder.
 
 Closeness and height have no effect in the VR 180° and 360° formats.
 
@@ -114,7 +133,7 @@ iVRy and similar programs may need this restore first.
 
 ## How it works
 
-- `avvia.ps1` starts a small service reachable only from this PC (`localhost:47853`), serves the page, checks the driver, saves the settings and sends commands to the headset through WinUSB. It closes by itself about 3 minutes after the page is closed.
+- `avvia.ps1` starts a small service reachable only from this PC (`localhost:47853`), serves the page, checks the driver, saves the settings and sends commands to the headset through WinUSB. It also reads the buttons on the cable. It closes by itself about 3 minutes after you close the page and turn off the headset.
 - `schermo-3d-psvr.html` captures the Chrome tab, reads the sensors with WebHID and draws the image for both eyes with WebGL.
 
 ## Credits

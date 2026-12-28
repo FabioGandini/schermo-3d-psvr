@@ -63,13 +63,15 @@ public static class Psvr {
     return s;
   }
   static string Once(byte[] c) {
-    Open(); Drain(); int n;
+    Open(); string before = Drain(); int n;
     if (!WinUsb_WritePipe(usb, pout, c, c.Length, out n, IntPtr.Zero)) throw new Exception("comando rifiutato / command rejected, error " + Marshal.GetLastWin32Error());
-    return "sent " + n + " bytes to 0x" + pout.ToString("x") + ", reply:" + Drain();
+    return "sent " + n + " bytes to 0x" + pout.ToString("x") + ", reply:" + Drain() + (before == "" ? "" : ", before:" + before);
   }
   public static string Send(byte id, byte on) {
     if (id == 0x23) Vr = on == 1;
-    return Try(new byte[] { id, 0, 0xaa, 4, on, 0, 0, 0 });
+    string r = Try(new byte[] { id, 0, 0xaa, 4, on, 0, 0, 0 });
+    if (id == 0x17 && on == 1) lock (gate) { due = DateTime.Now.AddSeconds(5); }   // a visore acceso rimette la dimensione salvata
+    return r;
   }
   static string Try(byte[] c) { lock (gate) { try { return Once(c); } catch (Exception) { Shut(); return Once(c); } } }   // un secondo tentativo dopo riaccensione
 
@@ -90,11 +92,15 @@ public static class Psvr {
       try {
         string p = Find(hid, "vid_054c&pid_09af&mi_04");
         if (p != null) {
-          var h = CreateFileW(p, 0x80000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
-          if (!h.IsInvalid) using (var fs = new FileStream(h, FileAccess.Read, 1, false)) {
-            Vr = false; Connected = true; apply = true;
-            var b = new byte[65]; int last = 0;
-            while (fs.Read(b, 0, 65) == 65) {
+          var h = CreateFileW(p, 0x80000000, 3, IntPtr.Zero, 3, 0x40000000, IntPtr.Zero);
+          if (!h.IsInvalid) using (var fs = new FileStream(h, FileAccess.Read, 1, true)) {
+            Vr = false; var b = new byte[65]; int last = 0;
+            while (true) {
+              // a visore spento la scatoletta resta collegata ma non manda dati
+              var read = fs.ReadAsync(b, 0, 65);
+              if (!read.Wait(5000)) { if (Connected) Messages.Enqueue("visore spento"); Connected = false; last = 0; }
+              if (read.Result != 65) break;
+              if (!Connected) { Connected = true; fresh = true; Messages.Enqueue("visore acceso"); }   // nessun comando qui: aspetta i pulsanti
               int down = b[1] & ~last; last = b[1];
               if (down == 0 || Vr) continue;
               if ((down & 2) != 0) { size = Math.Min(Max, size + Step); apply = true; }
@@ -107,16 +113,20 @@ public static class Psvr {
       Connected = false; Thread.Sleep(2000);
     }
   }
+  static DateTime due = DateTime.MaxValue;
+  static volatile bool fresh;   // appena acceso il visore ignora le dimensioni finche' non riceve "schermo normale"
   static void Work() {
     while (true) {
       Thread.Sleep(50);
+      lock (gate) { if (DateTime.Now >= due) { due = DateTime.MaxValue; if (!Vr) apply = true; } }
       if (Vr || !(apply || center)) continue;
       bool a = apply; apply = center = false; int s = size;
       nudge = a ? false : !nudge;   // stessa dimensione piu' o meno 1: il visore ricentra
       int send = nudge ? (s >= Max ? s - 1 : s + 1) : s;
       try {
-        Try(new byte[] { 0x21, 0, 0xaa, 16, 0xC0, (byte)send, 50, 0x14, 0, 0, 0, 0, 0, 0, 0x20, 0, 0, 0, 1, 0 });
-        Messages.Enqueue((a ? "dimensione " : "ricentra, dimensione ") + send);
+        if (fresh) { Messages.Enqueue("schermo normale " + Try(new byte[] { 0x23, 0, 0xaa, 4, 0, 0, 0, 0 })); fresh = false; Thread.Sleep(1000); if (Vr) continue; }
+        string r = Try(new byte[] { 0x21, 0, 0xaa, 16, 0xC0, (byte)send, 50, 0x14, 0, 0, 0, 0, 0, 0, 0x20, 0, 0, 0, 1, 0 });
+        Messages.Enqueue((a ? "dimensione " : "ricentra, dimensione ") + send + " " + r);
         if (a) { Directory.CreateDirectory(System.IO.Path.GetDirectoryName(store)); File.WriteAllText(store, s.ToString()); }
       } catch (Exception e) { Messages.Enqueue("pulsanti ERRORE " + e.Message); }
       Thread.Sleep(350);   // mai comandi troppo ravvicinati

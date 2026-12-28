@@ -100,7 +100,7 @@ Questa è l'immagine che arriva al visore, una metà per occhio. La curvatura co
 2. Nelle impostazioni grafiche del gioco scegli il visore come schermo, a 1920×1080.
 3. Usa i pulsanti sul cavo per centrare e avvicinare lo schermo.
 
-L'immagine è in 2D e girando la testa non si muove la visuale del gioco. Ogni cambio di dimensione ricentra anche lo schermo.
+L'immagine è in 2D e girando la testa non si muove la visuale del gioco. Ogni cambio di dimensione ricentra anche lo schermo. In un punto della regolazione, verso le dimensioni piccole, il visore mostra una rotellina per un paio di secondi: è normale, sparisce da sola.
 
 ## File sul PC
 

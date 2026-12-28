@@ -100,7 +100,7 @@ This is the image sent to the headset, one half per eye. The curvature compensat
 2. In the game's graphics settings choose the headset as the display, at 1920×1080.
 3. Use the buttons on the cable to center the screen and bring it closer.
 
-The image is 2D and turning your head does not move the game camera. Every size change also centers the screen.
+The image is 2D and turning your head does not move the game camera. Every size change also centers the screen. At one point of the range, toward the small sizes, the headset shows a spinner for a couple of seconds: this is normal and goes away by itself.
 
 ## Files on your PC
 

@@ -1,122 +1,126 @@
-# Schermo 3D PSVR
+# PSVR 3D Screen
 
-Usa il PlayStation VR (PSVR1) come schermo 3D su Windows, per guardare i video 3D aperti in Chrome.
-Non servono Steam, SteamVR, controller o programmi da scaricare.
+**English** | [Italiano](README.it.md)
 
-![La pagina con i tre passi, le regolazioni e l'anteprima](schermate/pagina.png)
+Use a PlayStation VR (PSVR1) as a 3D screen on Windows, to watch the 3D videos you open in Chrome.
+No Steam, SteamVR, controllers or extra downloads needed.
 
-*Le schermate usano una scena di prova disegnata al computer.*
+![The page with its three steps, the adjustments and the preview](schermate/pagina.png)
 
-## Cosa serve
+*The screenshots use a computer-drawn test scene.*
 
-- Windows 11 (provato su Windows 11 Pro) e Google Chrome
-- PSVR1 con la sua Processor Unit (la scatoletta) e l'alimentatore
-- Un'uscita HDMI libera sulla scheda video e una porta USB
+## What you need
 
-## 1. Collegare il visore
+- Windows 11 (tested on Windows 11 Pro) and Google Chrome
+- A PSVR1 with its Processor Unit (the small box) and power supply
+- A free HDMI output on the graphics card and a USB port
 
-1. Collega l'alimentatore alla Processor Unit.
-2. Porta un cavo HDMI dalla **scheda video** all'ingresso **HDMI PS4** della Processor Unit.
-3. Collega il cavo USB dalla Processor Unit al PC.
-4. Attacca il visore alla Processor Unit e accendilo.
-5. Premi `Win+P` e scegli **Estendi**. Il visore non deve essere lo schermo principale.
+## 1. Connect the headset
 
-## 2. Installare (una volta sola)
+1. Connect the power supply to the Processor Unit.
+2. Run an HDMI cable from the **graphics card** to the **HDMI PS4** input of the Processor Unit.
+3. Connect the USB cable from the Processor Unit to the PC.
+4. Plug the headset into the Processor Unit and turn it on.
+5. Press `Win+P` and choose **Extend**. The headset must not be the main display.
 
-1. Copia tutti i file in una cartella stabile, da non spostare più.
-2. Chiudi le pagine e i programmi che usano il visore, poi accendilo.
-3. Apri PowerShell **come amministratore** in quella cartella ed esegui:
+## 2. Install (only once)
+
+1. Copy all the files to a permanent folder that you will not move later.
+2. Close any page or program that is using the headset, then turn the headset on.
+3. Open PowerShell **as administrator** in that folder and run:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\installa-driver.ps1
    ```
 
-   Alla fine deve comparire `FATTO`. Se dice anche che serve un riavvio, basta il punto 4.
+   It must end with `DONE`. If it also mentions a restart, step 4 is enough.
 
-4. **Spegni e riaccendi il visore**: solo allora il driver diventa attivo.
-5. Crea l'icona sul desktop (qui non serve essere amministratore):
+4. **Turn the headset off and on again**: the driver only becomes active then.
+5. Create the desktop icon (no administrator rights needed):
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\crea-icona.ps1
    ```
 
-**Cosa cambia sul PC:** lo script assegna il driver WinUSB, già incluso in Windows, solo al canale comandi del PSVR
-(USB `054C:09AF`, interfaccia 5). Con il driver standard quel canale è in sola lettura e il 3D non si può accendere.
-Schermo, audio e sensori non vengono toccati. Il driver vale per la porta USB usata: se la cambi, ripeti i punti 2-4.
+**What changes on your PC:** the script assigns the WinUSB driver, which is built into Windows, only to the PSVR command channel
+(USB `054C:09AF`, interface 5). With the standard driver that channel is read-only and 3D cannot be turned on.
+Display, audio and sensors are left alone. The driver applies to the USB port in use: if you change port, repeat steps 2-4.
 
-## 3. Guardare un video
+## 3. Watch a video
 
-1. Fai doppio clic sull'icona **Schermo 3D PSVR**, a visore acceso.
-2. Premi **1. Collega il visore** e scegli "PS VR". Deve comparire "Visore collegato".
-3. Avvia il video in una normale finestra di Chrome, premi **2. Scegli il film** e seleziona quella scheda. Poi metti il video a schermo intero nel sito.
-4. Scegli il **Formato** giusto (vedi sotto).
-5. Premi **3. Guarda nel visore** e consenti l'uso degli schermi, se Chrome lo chiede.
-6. Indossa il visore e premi `R` per centrare lo schermo.
+1. With the headset on, double-click the **Schermo 3D PSVR** icon. The page language is chosen at the top right.
+2. Press **1. Connect the headset** and pick "PS VR". "Headset connected" must appear.
+3. Start the video in a normal Chrome window, press **2. Choose the video** and select that tab. Then make the video full screen on its site.
+4. Choose the right **Format** (see below).
+5. Press **3. Watch in the headset** and allow Chrome to manage your displays if it asks.
+6. Put on the headset and press `R` to center the screen.
 
-Questa è l'immagine che arriva al visore, una metà per occhio. La curvatura compensa le lenti:
+This is the image sent to the headset, one half per eye. The curvature compensates for the lenses:
 
-![Immagine inviata al visore](schermate/visore.png)
+![Image sent to the headset](schermate/visore.png)
 
-### Quale formato scegliere
+### Which format to choose
 
-![Come si riconoscono i formati](schermate/formati.png)
+![How to recognize the formats](schermate/formati.png)
 
-| Cosa vedi sul sito | Formato |
+| What you see on the site | Format |
 |---|---|
-| Due immagini affiancate normali | 3D affiancato |
-| Due immagini affiancate, quasi quadrate, curve o deformate ai bordi | VR 180° affiancato |
-| Due immagini una sopra l'altra | 3D sopra/sotto |
-| Due immagini panoramiche una sopra l'altra | VR 360° sopra/sotto |
-| Una sola immagine | Video normale 2D |
+| Two normal images side by side | 3D side by side |
+| Two images side by side, almost square, curved or distorted at the edges | VR 180° side by side |
+| Two images, one above the other | 3D top/bottom |
+| Two panoramic images, one above the other | VR 360° top/bottom |
+| A single image | Normal 2D video |
 
-### Tasti durante la visione
+### Keys while watching
 
-| Tasto | Effetto |
+| Key | Effect |
 |---|---|
-| `R` | rimette lo schermo davanti a te |
-| `+` `−` o rotella del mouse | avvicina e allontana |
-| `→` `←` | porta l'immagine verso di te o più lontano |
-| `↑` `↓` | immagine più alta o più bassa |
-| `0` | azzera profondità e altezza |
-| `S` | scambia gli occhi, se la profondità sembra al contrario |
-| `Esc` | esce |
+| `R` | puts the screen back in front of you |
+| `+` `−` or mouse wheel | closer and farther |
+| `→` `←` | brings the image toward you or pushes it away |
+| `↑` `↓` | taller or shorter image |
+| `0` | resets depth and height |
+| `S` | swaps the eyes, if depth looks inverted |
+| `Esc` | exits |
 
-Vicinanza, profondità e altezza vengono salvate in Chrome. Nei formati VR 180° e 360° vicinanza e altezza non hanno effetto.
+Language, format and adjustments are saved in `Documents\Schermo 3D PSVR\impostazioni.json`. To start over, delete that file while the page is closed.
 
-## Se qualcosa non va
+Closeness and height have no effect in the VR 180° and 360° formats.
 
-| Problema | Cosa fare |
+## Troubleshooting
+
+| Problem | What to do |
 |---|---|
-| "Non accetta comandi" | Spegni e riaccendi il visore, poi premi di nuovo 1. Se continua, ripeti l'installazione del driver sulla porta USB in uso. |
-| L'elenco dei dispositivi è vuoto | Il visore è spento oppure il cavo USB è scollegato. |
-| "Il visore è occupato" | Chiudi SteamVR, iVRy o altre finestre di questa pagina. |
-| "Non vedo lo schermo del visore" | Accendi il visore, premi `Win+P` e scegli Estendi. |
-| I tasti non rispondono | Fai clic sull'immagine del visore: l'ultimo clic era su un'altra finestra. |
-| Immagine schiacciata | Controlla il formato e che il video sia a schermo intero, poi correggi con `↑` e `↓`. |
-| Schermo nero | Probabilmente il sito ha una protezione anticopia. |
-| L'audio non esce dalle cuffie del visore | Prova a scegliere il visore come uscita audio di Windows. |
+| "It does not accept commands" | Turn the headset off and on, then press 1 again. If it persists, install the driver again on the USB port in use. |
+| The device list is empty | The headset is off or the USB cable is unplugged. |
+| "The headset is in use" | Close SteamVR, iVRy or other windows of this page. |
+| "I cannot find the headset display" | Turn on the headset, press `Win+P` and choose Extend. |
+| The keys do not respond | Click the headset image: your last click was on another window. |
+| Squashed image | Check the format and that the video is full screen, then correct with `↑` and `↓`. |
+| Black screen | The site probably uses copy protection. |
+| No sound from the headset earphones | Try selecting the headset as the Windows audio output. |
 
-In fondo alla pagina, **Dettagli tecnici** mostra i comandi inviati e le proporzioni rilevate.
+At the bottom of the page, **Technical details** shows the commands sent and the detected proportions.
 
-## Tornare al driver originale
+## Restore the original driver
 
-A visore acceso, clic destro su `ripristina-driver.ps1` e **Esegui con PowerShell**. Questo script non è ancora stato provato.
-iVRy e programmi simili potrebbero richiedere prima questo ripristino.
+With the headset on, right-click `ripristina-driver.ps1` and choose **Run with PowerShell**. This script has not been tested yet.
+iVRy and similar programs may need this restore first.
 
-## Limiti
+## Limits
 
-- Il video deve essere già in 3D: un video normale resta in 2D.
-- Viene seguita solo la rotazione della testa, non gli spostamenti.
+- The video must already be in 3D: a normal video stays 2D.
+- Only head rotation is tracked, not movement.
 
-## Come funziona
+## How it works
 
-- `avvia.ps1` apre un piccolo servizio raggiungibile solo da questo PC (`localhost:47853`), mostra la pagina e invia i comandi al visore tramite WinUSB. Si chiude da solo circa 3 minuti dopo la chiusura della pagina.
-- `schermo-3d-psvr.html` cattura la scheda di Chrome, legge i sensori con WebHID e disegna l'immagine per i due occhi con WebGL.
+- `avvia.ps1` starts a small service reachable only from this PC (`localhost:47853`), serves the page, saves the settings and sends commands to the headset through WinUSB. It closes by itself about 3 minutes after the page is closed.
+- `schermo-3d-psvr.html` captures the Chrome tab, reads the sensors with WebHID and draws the image for both eyes with WebGL.
 
-## Crediti
+## Credits
 
-Protocollo del visore e correzione delle lenti ricavati da questi progetti:
+Headset protocol and lens correction are derived from these projects:
 [Monado](https://gitlab.freedesktop.org/monado/monado), [OpenHMD](https://github.com/OpenHMD/OpenHMD),
-[PSVRFramework](https://github.com/gusmanb/PSVRFramework) e [psvr](https://github.com/thestr4ng3r/psvr).
+[PSVRFramework](https://github.com/gusmanb/PSVRFramework) and [psvr](https://github.com/thestr4ng3r/psvr).
 
-Progetto non ufficiale, non legato a Sony Interactive Entertainment.
+Unofficial project, not affiliated with Sony Interactive Entertainment.

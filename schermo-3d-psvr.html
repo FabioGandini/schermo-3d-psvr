@@ -9,7 +9,8 @@
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 "Segoe UI",system-ui,sans-serif; }
   main { max-width:860px; margin:0 auto; padding:24px 20px 40px; }
-  h1 { font-size:24px; margin:0 0 16px; }
+  header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px 20px; margin-bottom:16px; }
+  h1 { font-size:24px; margin:0; }
   .step { display:grid; grid-template-columns:220px 1fr; gap:16px; align-items:center; background:var(--box); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:10px; }
   .step p { margin:0; color:var(--dim); }
   .step p.ok { color:var(--ok); } .step p.bad { color:var(--bad); }
@@ -28,33 +29,33 @@
 </head>
 <body>
 <main>
-  <h1>Schermo 3D PSVR</h1>
+  <header><h1 data-t="title">Schermo 3D PSVR</h1><label><span data-t="lang">Lingua</span> <select id="lang"><option value="it" lang="it">Italiano</option><option value="en" lang="en">English</option></select></label></header>
 
-  <div class="step"><button id="bHid">1. Collega il visore</button><p id="sHid">Accendi il visore, poi scegli "PS VR" nella finestra che si apre.</p></div>
-  <div class="step"><button id="bTab">2. Scegli il film</button><p id="sTab">Avvia prima il film nel sito, poi scegli qui la sua scheda.</p></div>
-  <div class="step"><button id="bGo">3. Guarda nel visore</button><p id="sGo">Passa a schermo intero sul visore e attiva il 3D.</p></div>
+  <div class="step"><button id="bHid" data-t="b1">1. Collega il visore</button><p id="sHid">Accendi il visore, poi scegli "PS VR" nella finestra che si apre.</p></div>
+  <div class="step"><button id="bTab" data-t="b2">2. Scegli il film</button><p id="sTab">Avvia prima il film nel sito, poi scegli qui la sua scheda.</p></div>
+  <div class="step"><button id="bGo" data-t="b3">3. Guarda nel visore</button><p id="sGo">Passa a schermo intero sul visore e attiva il 3D.</p></div>
 
   <div class="opts">
-    <label>Formato
+    <label><span data-t="fmt">Formato</span>
       <select id="fmt">
-        <option value="sbs">3D affiancato (due immagini una accanto all'altra)</option>
-        <option value="ou">3D sopra/sotto</option>
-        <option value="mono">Video normale 2D</option>
-        <option value="sbs180">VR 180° affiancato</option>
-        <option value="ou360">VR 360° sopra/sotto</option>
+        <option value="sbs" data-t="sbs">3D affiancato (due immagini una accanto all'altra)</option>
+        <option value="ou" data-t="ou">3D sopra/sotto</option>
+        <option value="mono" data-t="mono">Video normale 2D</option>
+        <option value="sbs180" data-t="sbs180">VR 180° affiancato</option>
+        <option value="ou360" data-t="ou360">VR 360° sopra/sotto</option>
       </select>
     </label>
-    <label>Vicinanza <input id="size" type="range" min="30" max="150" value="68"></label>
-    <label>Profondità <input id="depth" type="range" min="-50" max="50" value="0"></label>
-    <label>Altezza <input id="tall" type="range" min="50" max="220" value="100"></label>
-    <label><input id="swap" type="checkbox"> Scambia gli occhi</label>
-    <label><input id="follow" type="checkbox"> Schermo fisso davanti agli occhi</label>
-    <button id="bFile">Apri un file dal PC</button><input id="file" type="file" accept="video/*,.mkv" hidden>
+    <label><span data-t="near">Vicinanza</span> <input id="size" type="range" min="30" max="150" value="68"></label>
+    <label><span data-t="depth">Profondità</span> <input id="depth" type="range" min="-50" max="50" value="0"></label>
+    <label><span data-t="tall">Altezza</span> <input id="tall" type="range" min="50" max="220" value="100"></label>
+    <label><input id="swap" type="checkbox"> <span data-t="swap">Scambia gli occhi</span></label>
+    <label><input id="follow" type="checkbox"> <span data-t="follow">Schermo fisso davanti agli occhi</span></label>
+    <button id="bFile" data-t="file">Apri un file dal PC</button><input id="file" type="file" accept="video/*,.mkv" hidden>
   </div>
 
   <canvas id="view" width="1920" height="1080" aria-label="Anteprima dell'immagine inviata al visore"></canvas>
-  <p class="keys"><kbd>R</kbd> rimette lo schermo davanti a te &nbsp; <kbd>+</kbd> <kbd>−</kbd> o rotella del mouse: avvicina e allontana &nbsp; <kbd>←</kbd> <kbd>→</kbd> profondità &nbsp; <kbd>↑</kbd> <kbd>↓</kbd> altezza &nbsp; <kbd>0</kbd> azzera profondità e altezza &nbsp; <kbd>S</kbd> scambia gli occhi &nbsp; <kbd>Esc</kbd> esce</p>
-  <details><summary>Dettagli tecnici</summary><pre id="info"></pre><pre id="log"></pre></details>
+  <p class="keys" id="keys"><kbd>R</kbd> rimette lo schermo davanti a te &nbsp; <kbd>+</kbd> <kbd>−</kbd> o rotella del mouse: avvicina e allontana &nbsp; <kbd>←</kbd> <kbd>→</kbd> profondità &nbsp; <kbd>↑</kbd> <kbd>↓</kbd> altezza &nbsp; <kbd>0</kbd> azzera profondità e altezza &nbsp; <kbd>S</kbd> scambia gli occhi &nbsp; <kbd>Esc</kbd> esce</p>
+  <details><summary data-t="tech">Dettagli tecnici</summary><pre id="info"></pre><pre id="log"></pre></details>
 </main>
 <video id="vid" muted playsinline hidden></video>
 
@@ -62,7 +63,121 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const log = m => { $('log').textContent += m + '\n'; };
-const say = (id, text, cls = '') => { $(id).textContent = text; $(id).className = cls; };
+
+/* ---------- Lingue ---------- */
+const TEXT = {
+  it: {
+    "title": "Schermo 3D PSVR",
+    "lang": "Lingua",
+    "b1": "1. Collega il visore",
+    "b2": "2. Scegli il film",
+    "b3": "3. Guarda nel visore",
+    "hid0": "Accendi il visore, poi scegli \"PS VR\" nella finestra che si apre.",
+    "tab0": "Avvia prima il film nel sito, poi scegli qui la sua scheda.",
+    "go0": "Passa a schermo intero sul visore e attiva il 3D.",
+    "fmt": "Formato",
+    "sbs": "3D affiancato (due immagini una accanto all'altra)",
+    "ou": "3D sopra/sotto",
+    "mono": "Video normale 2D",
+    "sbs180": "VR 180° affiancato",
+    "ou360": "VR 360° sopra/sotto",
+    "near": "Vicinanza",
+    "depth": "Profondità",
+    "tall": "Altezza",
+    "swap": "Scambia gli occhi",
+    "follow": "Schermo fisso davanti agli occhi",
+    "file": "Apri un file dal PC",
+    "preview": "Anteprima dell'immagine inviata al visore",
+    "tech": "Dettagli tecnici",
+    "keys": "<kbd>R</kbd> rimette lo schermo davanti a te &nbsp; <kbd>+</kbd> <kbd>−</kbd> o rotella del mouse: avvicina e allontana &nbsp; <kbd>←</kbd> <kbd>→</kbd> profondità &nbsp; <kbd>↑</kbd> <kbd>↓</kbd> altezza &nbsp; <kbd>0</kbd> azzera profondità e altezza &nbsp; <kbd>S</kbd> scambia gli occhi &nbsp; <kbd>Esc</kbd> esce",
+    "hidIcon": "Apri questa pagina dall'icona \"Schermo 3D PSVR\", altrimenti il 3D non si accende.",
+    "hidCheck": "Visore collegato, controllo i sensori…",
+    "hidNoCmd": "Visore trovato, ma non accetta comandi. Spegnilo, riaccendilo e premi di nuovo 1.",
+    "hidOk": "Visore collegato.",
+    "hidNoSens": "Visore collegato, ma i sensori non rispondono. Controlla che sia acceso: altrimenti lo schermo resta fisso davanti agli occhi.",
+    "hidBrowser": "Questo browser non può comunicare con il visore: apri la pagina in Chrome.",
+    "hidNone": "Nessun visore scelto. Se l'elenco era vuoto, accendi il visore e controlla il cavo USB.",
+    "hidBusy": "Il visore è occupato: chiudi SteamVR o iVRy e riprova.",
+    "hidGone": "Visore scollegato o spento. Riaccendilo e premi di nuovo il pulsante.",
+    "tabEnd": "Condivisione terminata. Scegli di nuovo il film.",
+    "tabOk": "Film collegato. Mettilo a schermo intero nel sito, poi premi 3.",
+    "fileBad": "Chrome non riesce a leggere questo file (formato non supportato).",
+    "goPerm": "Serve il permesso di gestire le finestre su più schermi: premi di nuovo e scegli Consenti.",
+    "goNoScreen": "Non vedo lo schermo del visore. Accendilo, premi Win+P, scegli Estendi e riprova.",
+    "goAgain": "Premi ancora una volta il pulsante 3.",
+    "goEnd": "Visione terminata. Premi 3 per riprendere.",
+    "hidFail": "Collegamento non riuscito: {x}",
+    "tabNone": "Nessuna scheda scelta.",
+    "tabFail": "Non riesco a leggere la scheda: {x}",
+    "fileOk": "File aperto: {x}. Barra spaziatrice per la pausa.",
+    "goOk": "In visione. Indossa il visore e premi R per centrare lo schermo.",
+    "goNo3d": "Schermo attivo, ma il 3D no: fai prima il passo 1.",
+    "ready": "Visore pronto",
+    "ready2": "Il testo deve sembrare staccato dalla griglia",
+    "info": "video {0}, ritaglio {1}, proporzioni {2}, altezza {3}%, formato {4}"
+  },
+  en: {
+    "title": "PSVR 3D Screen",
+    "lang": "Language",
+    "b1": "1. Connect the headset",
+    "b2": "2. Choose the video",
+    "b3": "3. Watch in the headset",
+    "hid0": "Turn on the headset, then pick \"PS VR\" in the window that opens.",
+    "tab0": "Start the video on its site first, then choose its tab here.",
+    "go0": "Goes full screen on the headset and turns 3D on.",
+    "fmt": "Format",
+    "sbs": "3D side by side (two images next to each other)",
+    "ou": "3D top/bottom",
+    "mono": "Normal 2D video",
+    "sbs180": "VR 180° side by side",
+    "ou360": "VR 360° top/bottom",
+    "near": "Closeness",
+    "depth": "Depth",
+    "tall": "Height",
+    "swap": "Swap eyes",
+    "follow": "Screen follows your head",
+    "file": "Open a file from this PC",
+    "preview": "Preview of the image sent to the headset",
+    "tech": "Technical details",
+    "keys": "<kbd>R</kbd> puts the screen back in front of you &nbsp; <kbd>+</kbd> <kbd>−</kbd> or mouse wheel: closer and farther &nbsp; <kbd>←</kbd> <kbd>→</kbd> depth &nbsp; <kbd>↑</kbd> <kbd>↓</kbd> height &nbsp; <kbd>0</kbd> resets depth and height &nbsp; <kbd>S</kbd> swaps eyes &nbsp; <kbd>Esc</kbd> exits",
+    "hidIcon": "Open this page from the \"Schermo 3D PSVR\" icon, otherwise 3D will not turn on.",
+    "hidCheck": "Headset connected, checking the sensors…",
+    "hidNoCmd": "Headset found, but it does not accept commands. Turn it off and on, then press 1 again.",
+    "hidOk": "Headset connected.",
+    "hidNoSens": "Headset connected, but the sensors are not responding. Check that it is on, otherwise the screen will just follow your head.",
+    "hidBrowser": "This browser cannot talk to the headset: open the page in Chrome.",
+    "hidNone": "No headset chosen. If the list was empty, turn on the headset and check the USB cable.",
+    "hidBusy": "The headset is in use: close SteamVR or iVRy and try again.",
+    "hidGone": "Headset disconnected or off. Turn it on and press the button again.",
+    "tabEnd": "Sharing has ended. Choose the video again.",
+    "tabOk": "Video connected. Make it full screen on its site, then press 3.",
+    "fileBad": "Chrome cannot play this file (unsupported format).",
+    "goPerm": "Permission to manage windows on all your displays is needed: press again and choose Allow.",
+    "goNoScreen": "I cannot find the headset display. Turn it on, press Win+P, choose Extend and try again.",
+    "goAgain": "Press button 3 once more.",
+    "goEnd": "Stopped. Press 3 to resume.",
+    "hidFail": "Connection failed: {x}",
+    "tabNone": "No tab chosen.",
+    "tabFail": "Cannot capture the tab: {x}",
+    "fileOk": "File opened: {x}. Press space to pause.",
+    "goOk": "Playing. Put on the headset and press R to center the screen.",
+    "goNo3d": "The screen is on but 3D is not: do step 1 first.",
+    "ready": "Headset ready",
+    "ready2": "The text should float in front of the grid",
+    "info": "video {0}, crop {1}, aspect ratio {2}, height {3}%, format {4}"
+  },
+};
+let lang = navigator.language.startsWith('it') ? 'it' : 'en';
+const t = k => TEXT[lang][k] ?? k;
+const shown = { sHid: ['hid0', '', ''], sTab: ['tab0', '', ''], sGo: ['go0', '', ''] };
+const say = (id, key, cls = '', arg = '') => { shown[id] = [key, cls, arg]; $(id).textContent = t(key).replace('{x}', () => arg); $(id).className = cls; };
+function translate() {
+  document.documentElement.lang = lang; document.title = t('title'); $('lang').value = lang;
+  document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); });
+  $('keys').innerHTML = t('keys'); $('view').setAttribute('aria-label', t('preview'));
+  for (const id in shown) say(id, ...shown[id]);
+}
+translate();
 
 /* ---------- Visore: sensori (WebHID) e comandi ---------- */
 const VID = 0x054c, PID = 0x09af;
@@ -72,11 +187,11 @@ let hidDevices = [], packets = 0, lastButtons = 0;
 async function send(cmd) {
   try {
     const r = await (await fetch('/' + cmd, { method: 'POST', headers: { 'X-PSVR': '1' }, keepalive: true })).json();
-    if (cmd !== 'ping') log(`${cmd}: ${r.ok ? 'ok' : 'NON riuscito'} - ${r.info || ''}`);
+    if (cmd !== 'ping') log(`${cmd}: ${r.ok ? 'ok' : 'ERROR'} - ${r.info || ''}`);
     return r.ok;
-  } catch (e) { log(`${cmd}: programma di avvio non raggiungibile`); return false; }
+  } catch (e) { log(`${cmd}: launcher not reachable`); return false; }
 }
-if (location.protocol === 'file:') say('sHid', 'Apri questa pagina dall\'icona "Schermo 3D PSVR", altrimenti il 3D non si accende.', 'bad');
+if (location.protocol === 'file:') say('sHid', 'hidIcon', 'bad');
 else setInterval(() => send('ping'), 20000);
 
 async function useDevices(list) {
@@ -86,33 +201,33 @@ async function useDevices(list) {
       if (!d.opened) await d.open();
       d.oninputreport = onReport;
       hidDevices.push(d);
-      log(`sensori aperti: ${d.productName}`);
-    } catch (e) { log(`interfaccia non apribile: ${e.message}`); }
+      log(`sensors open: ${d.productName}`);
+    } catch (e) { log(`interface not available: ${e.message}`); }
   }
   if (!hidDevices.length) return false;
   packets = 0;
   const ok = await send('accendi');
-  say('sHid', 'Visore collegato, controllo i sensori…');
+  say('sHid', 'hidCheck');
   setTimeout(() => {
-    if (!ok) say('sHid', 'Visore trovato, ma non accetta comandi. Spegnilo, riaccendilo e premi di nuovo 1.', 'bad');
-    else if (packets) say('sHid', 'Visore collegato.', 'ok');
-    else say('sHid', 'Visore collegato, ma i sensori non rispondono. Controlla che sia acceso: altrimenti lo schermo resta fisso davanti agli occhi.', 'bad');
+    if (!ok) say('sHid', 'hidNoCmd', 'bad');
+    else if (packets) say('sHid', 'hidOk', 'ok');
+    else say('sHid', 'hidNoSens', 'bad');
   }, 2500);
   return true;
 }
 
 $('bHid').onclick = async () => {
-  if (!navigator.hid) return say('sHid', 'Questo browser non può comunicare con il visore: apri la pagina in Chrome.', 'bad');
+  if (!navigator.hid) return say('sHid', 'hidBrowser', 'bad');
   try {
     const list = await navigator.hid.requestDevice({ filters: [{ vendorId: VID, productId: PID, usagePage: 0xff01 }] });
-    if (!list.length) return say('sHid', 'Nessun visore scelto. Se l\'elenco era vuoto, accendi il visore e controlla il cavo USB.', 'bad');
-    if (!await useDevices(list)) say('sHid', 'Il visore è occupato: chiudi SteamVR o iVRy e riprova.', 'bad');
-  } catch (e) { say('sHid', 'Collegamento non riuscito: ' + e.message, 'bad'); }
+    if (!list.length) return say('sHid', 'hidNone', 'bad');
+    if (!await useDevices(list)) say('sHid', 'hidBusy', 'bad');
+  } catch (e) { say('sHid', 'hidFail', 'bad', e.message); }
 };
 if (navigator.hid) {
   navigator.hid.getDevices().then(l => l.length && useDevices(l));
   navigator.hid.ondisconnect = e => {
-    if (hidDevices.includes(e.device)) { hidDevices = hidDevices.filter(d => d !== e.device); say('sHid', 'Visore scollegato o spento. Riaccendilo e premi di nuovo il pulsante.', 'bad'); }
+    if (hidDevices.includes(e.device)) { hidDevices = hidDevices.filter(d => d !== e.device); say('sHid', 'hidGone', 'bad'); }
   };
 }
 
@@ -168,7 +283,7 @@ function headMatrix() {
 
 /* ---------- Sorgente video ---------- */
 const vid = $('vid');
-let fresh = false, stream = null, crop = [0, 0, 1, 1], seen = null, hist = [], cropSize = '';
+let haveVideo = false, fresh = false, stream = null, crop = [0, 0, 1, 1], seen = null, hist = [], cropSize = '';
 
 const onFrame = () => { fresh = true; vid.requestVideoFrameCallback(onFrame); };
 vid.requestVideoFrameCallback(onFrame);
@@ -178,7 +293,7 @@ function setStream(s) {
   stopStream(); resetCrop();
   stream = s; vid.removeAttribute('src'); vid.srcObject = s; vid.muted = true;
   const t = s.getVideoTracks()[0];
-  if (t) t.onended = () => { if (stream === s) say('sTab', 'Condivisione terminata. Scegli di nuovo il film.', 'bad'); };
+  if (t) t.onended = () => { if (stream === s) say('sTab', 'tabEnd', 'bad'); };
   return vid.play();
 }
 function stopStream() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; vid.srcObject = null; }
@@ -190,16 +305,16 @@ $('bTab').onclick = async () => {
       audio: false, selfBrowserSurface: 'exclude', surfaceSwitching: 'include', monitorTypeSurfaces: 'include',
     });
     await setStream(s);
-    say('sTab', 'Film collegato. Mettilo a schermo intero nel sito, poi premi 3.', 'ok');
-  } catch (e) { say('sTab', e.name === 'NotAllowedError' ? 'Nessuna scheda scelta.' : 'Non riesco a leggere la scheda: ' + e.message, 'bad'); }
+    say('sTab', 'tabOk', 'ok');
+  } catch (e) { say('sTab', e.name === 'NotAllowedError' ? 'tabNone' : 'tabFail', 'bad', e.message); }
 };
 $('bFile').onclick = () => $('file').click();
 $('file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   stopStream(); resetCrop();
   vid.src = URL.createObjectURL(f); vid.muted = false; vid.loop = false;
-  try { await vid.play(); say('sTab', 'File aperto: ' + f.name + '. Barra spaziatrice per la pausa.', 'ok'); }
-  catch (err) { say('sTab', 'Chrome non riesce a leggere questo file (formato non supportato).', 'bad'); }
+  try { await vid.play(); say('sTab', 'fileOk', 'ok', f.name); }
+  catch (err) { say('sTab', 'fileBad', 'bad'); }
 };
 
 /* Cerca le bande nere attorno al film e le toglie (sempre simmetriche a sinistra e destra) */
@@ -290,7 +405,7 @@ gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
 const upload = src => { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.generateMipmap(gl.TEXTURE_2D); };
 
 // immagine di prova in 3D finché non c'è un film
-(() => {
+function testImage() {
   const c = document.createElement('canvas'); c.width = 1920; c.height = 1080; const x = c.getContext('2d');
   for (const [off, shift] of [[0, 8], [960, -8]]) {
     x.save(); x.beginPath(); x.rect(off, 0, 960, 1080); x.clip();
@@ -298,15 +413,17 @@ const upload = src => { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNS
     x.strokeStyle = '#2d4a74'; x.lineWidth = 3;
     for (let i = 0; i <= 8; i++) { x.beginPath(); x.moveTo(off + i * 120, 0); x.lineTo(off + i * 120, 1080); x.moveTo(off, i * 135); x.lineTo(off + 960, i * 135); x.stroke(); }
     x.translate(off + 480 + shift, 540); x.scale(0.5, 1);
-    x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = '600 120px Segoe UI, sans-serif'; x.fillText('Visore pronto', 0, 0);
-    x.font = '56px Segoe UI, sans-serif'; x.fillText('Il testo deve sembrare staccato dalla griglia', 0, 110);
+    x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = '600 120px Segoe UI, sans-serif'; x.fillText(t('ready'), 0, 0);
+    x.font = '56px Segoe UI, sans-serif'; x.fillText(t('ready2'), 0, 110);
     x.restore();
   }
   upload(c);
-})();
+}
+testImage();
+$('lang').onchange = () => { lang = $('lang').value; save(); translate(); if (!haveVideo) testImage(); };
 
-let haveVideo = false, shape = '';
-setInterval(() => { $('info').textContent = shape; }, 1000);
+let shape = [];
+setInterval(() => { $('info').textContent = t('info').replace(/\{(\d)\}/g, (m, i) => shape[i]); }, 1000);
 function draw() {
   requestAnimationFrame(draw);
   if (fresh && vid.readyState >= 2 && vid.videoWidth) { fresh = false; haveVideo = true; upload(vid); }
@@ -326,7 +443,7 @@ function draw() {
   gl.uniform1f(u.swap, $('swap').checked ? 1 : 0);
   gl.uniform1f(u.width, 6 * Math.tan($('size').value * Math.PI / 360));
   gl.uniform1f(u.aspect, aspect * 100 / $('tall').value);
-  shape = `video ${w}x${h}, ritaglio ${cr.map(v => v.toFixed(3)).join(' ')}, proporzioni ${aspect.toFixed(2)}, altezza ${$('tall').value}%, formato ${f}`;
+  shape = [`${w}x${h}`, cr.map(v => v.toFixed(3)).join(' '), aspect.toFixed(2), $('tall').value, f];
   gl.uniform1f(u.depth, $('depth').value / 1000);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
@@ -339,29 +456,53 @@ $('bGo').onclick = async () => {
   try {
     if (window.getScreenDetails) {
       const all = (await window.getScreenDetails()).screens;
-      log('schermi: ' + all.map(s => `${s.label || '?'} ${s.width}x${s.height}${s.isPrimary ? ' principale' : ''}`).join(' | '));
+      log('displays: ' + all.map(s => `${s.label || '?'} ${s.width}x${s.height}${s.isPrimary ? ' primary' : ''}`).join(' | '));
       target = all.find(s => /SIE|HMD|PS ?VR/i.test(s.label)) || all.find(s => !s.isPrimary && s.width === 1920 && s.height === 1080);
     }
-  } catch (e) { log('schermi: ' + e.message); return say('sGo', 'Serve il permesso di gestire le finestre su più schermi: premi di nuovo e scegli Consenti.', 'bad'); }
-  if (!target) return say('sGo', 'Non vedo lo schermo del visore. Accendilo, premi Win+P, scegli Estendi e riprova.', 'bad');
+  } catch (e) { log('displays: ' + e.message); return say('sGo', 'goPerm', 'bad'); }
+  if (!target) return say('sGo', 'goNoScreen', 'bad');
   try { await canvas.requestFullscreen({ screen: target, navigationUI: 'hide' }); }
-  catch (e) { return say('sGo', 'Premi ancora una volta il pulsante 3.', 'bad'); }
+  catch (e) { return say('sGo', 'goAgain', 'bad'); }
   const ok = await send('vr/on');
   setTimeout(recenter, 1500);
-  say('sGo', ok ? 'In visione. Indossa il visore e premi R per centrare lo schermo.' : 'Schermo attivo, ma il 3D no: fai prima il passo 1.', ok ? 'ok' : 'bad');
+  say('sGo', ok ? 'goOk' : 'goNo3d', ok ? 'ok' : 'bad');
   try { wake = await navigator.wakeLock.request('screen'); } catch (e) {}
 };
 document.onfullscreenchange = () => {
   if (document.fullscreenElement) return;
   send('vr/off'); if (wake) { wake.release(); wake = null; }
-  say('sGo', 'Visione terminata. Premi 3 per riprendere.');
+  say('sGo', 'goEnd');
 };
 addEventListener('pagehide', () => { send('vr/off'); });
 
 /* ---------- Tasti ---------- */
-const save = () => { try { localStorage.setItem('vicinanza', $('size').value); localStorage.setItem('profondita', $('depth').value); localStorage.setItem('altezza', $('tall').value); } catch (e) {} };
-try { const v = localStorage.getItem('vicinanza'); if (v) $('size').value = v; const p = localStorage.getItem('profondita'); if (p) $('depth').value = p; const a = localStorage.getItem('altezza'); if (a) $('tall').value = a; } catch (e) {}
-$('size').addEventListener('input', save); $('depth').addEventListener('input', save); $('tall').addEventListener('input', save);
+/* Impostazioni: il programma di avvio le tiene in Documenti\Schermo 3D PSVR\impostazioni.json */
+const FIELDS = { vicinanza: 'size', profondita: 'depth', altezza: 'tall', formato: 'fmt', scambia: 'swap', fisso: 'follow' };
+const collect = () => { const o = { lingua: lang }; for (const k in FIELDS) { const e = $(FIELDS[k]); o[k] = e.type === 'checkbox' ? e.checked : e.type === 'range' ? +e.value : e.value; } return o; };
+function apply(o) {
+  for (const k in FIELDS) if (o[k] !== undefined && o[k] !== null) { const e = $(FIELDS[k]); if (e.type === 'checkbox') e.checked = o[k] === true; else e.value = o[k]; }
+  if (TEXT[o.lingua] && o.lingua !== lang) { lang = o.lingua; translate(); if (!haveVideo) testImage(); }
+}
+let saveTimer = 0;
+async function store() {
+  clearTimeout(saveTimer); saveTimer = 0;
+  try {
+    const r = await (await fetch('/impostazioni', { method: 'POST', headers: { 'X-PSVR': '1' }, body: JSON.stringify(collect()), keepalive: true })).json();
+    if (!r.ok) log('settings: ' + r.info);
+  } catch (e) { log('settings: launcher not reachable'); }
+}
+const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(store, 400); };
+addEventListener('pagehide', () => { if (saveTimer) store(); });
+(async () => {
+  try {
+    const r = await (await fetch('/impostazioni', { headers: { 'X-PSVR': '1' } })).json();
+    if (r.trovate) return apply(r.valori);
+    // prima volta: recupera quelle che la pagina teneva in Chrome
+    const old = {}; for (const k of ['vicinanza', 'profondita', 'altezza']) { const v = localStorage.getItem(k); if (v) old[k] = v; }
+    apply(old); store();
+  } catch (e) { log('settings: launcher not reachable'); }
+})();
+for (const id of Object.values(FIELDS)) $(id).addEventListener('input', save);
 const nudge = (id, d) => { $(id).value = +$(id).value + d; save(); };
 canvas.addEventListener('wheel', e => { if (document.fullscreenElement) { e.preventDefault(); nudge('size', e.deltaY < 0 ? 4 : -4); } }, { passive: false });
 addEventListener('keydown', e => {
@@ -372,7 +513,7 @@ addEventListener('keydown', e => {
   else if ((k === 'arrowright' || k === 'arrowleft') && (document.fullscreenElement || !/INPUT|SELECT/.test(e.target.tagName))) { e.preventDefault(); nudge('depth', k === 'arrowright' ? 2 : -2); }
   else if ((k === 'arrowup' || k === 'arrowdown') && (document.fullscreenElement || !/INPUT|SELECT/.test(e.target.tagName))) { e.preventDefault(); nudge('tall', k === 'arrowup' ? 4 : -4); }
   else if (k === '0') { $('depth').value = 0; $('tall').value = 100; save(); }
-  else if (k === 's' && !e.ctrlKey) $('swap').checked = !$('swap').checked;
+  else if (k === 's' && !e.ctrlKey) { $('swap').checked = !$('swap').checked; save(); }
   else if (k === ' ' && !stream && vid.src && !/BUTTON|INPUT|SELECT/.test(e.target.tagName)) { e.preventDefault(); vid.paused ? vid.play() : vid.pause(); }
 });
 $('fmt').onchange = resetCrop;

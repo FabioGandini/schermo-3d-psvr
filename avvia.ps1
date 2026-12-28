@@ -1,8 +1,9 @@
 # Avvia "Schermo 3D PSVR": apre la pagina in Chrome e passa al visore i comandi
 # accendi / 3D attivo / 3D spento. Ascolta solo su questo PC e si chiude da solo.
-param([switch]$SoloComandi, [string]$Prova)
+param([switch]$SoloComandi, [string]$Prova, [int]$Porta = 47853,
+  [string]$Impostazioni = (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Schermo 3D PSVR'))
 $ErrorActionPreference = 'Stop'
-$port = 47853
+$port = $Porta
 $base = "http://localhost:$port/"
 $log = Join-Path $PSScriptRoot 'avvio-log.txt'
 function Log($m) { try { Add-Content -Path $log -Value "$(Get-Date -Format HH:mm:ss) $m" -Encoding UTF8 } catch {} }
@@ -40,13 +41,13 @@ public static class Psvr {
   public static void Close() { if (usb != IntPtr.Zero) WinUsb_Free(usb); usb = IntPtr.Zero; if (file != null) file.Close(); file = null; }
   static void Open() {
     if (usb != IntPtr.Zero) return;
-    string p = Path(); if (p == null) throw new Exception("canale comandi non presente: visore spento o driver non attivo");
+    string p = Path(); if (p == null) throw new Exception("canale comandi non presente: visore spento o driver non attivo / command channel not found: headset off or driver not active");
     file = CreateFileW(p, 0xC0000000, 3, IntPtr.Zero, 3, 0x40000080, IntPtr.Zero);
-    if (file.IsInvalid) { int e = Marshal.GetLastWin32Error(); file = null; throw new Exception("canale occupato, errore " + e); }
-    if (!WinUsb_Initialize(file, out usb)) { int e = Marshal.GetLastWin32Error(); usb = IntPtr.Zero; Close(); throw new Exception("WinUSB non pronto, errore " + e); }
+    if (file.IsInvalid) { int e = Marshal.GetLastWin32Error(); file = null; throw new Exception("canale occupato / channel busy, error " + e); }
+    if (!WinUsb_Initialize(file, out usb)) { int e = Marshal.GetLastWin32Error(); usb = IntPtr.Zero; Close(); throw new Exception("WinUSB non pronto / not ready, error " + e); }
     pin = pout = 0; Pipe q;
     for (byte i = 0; WinUsb_QueryPipe(usb, 0, i, out q); i++) if ((q.id & 0x80) != 0) pin = q.id; else pout = q.id;
-    if (pout == 0) { Close(); throw new Exception("uscita comandi non trovata"); }
+    if (pout == 0) { Close(); throw new Exception("uscita comandi non trovata / command output not found"); }
     uint t = 1000; WinUsb_SetPipePolicy(usb, pout, 3, 4, ref t);
     if (pin != 0) { t = 60; WinUsb_SetPipePolicy(usb, pin, 3, 4, ref t); }
   }
@@ -57,8 +58,8 @@ public static class Psvr {
   }
   static string Once(byte[] c) {
     Open(); Drain(); int n;
-    if (!WinUsb_WritePipe(usb, pout, c, c.Length, out n, IntPtr.Zero)) throw new Exception("comando rifiutato, errore " + Marshal.GetLastWin32Error());
-    return "inviati " + n + " byte su 0x" + pout.ToString("x") + ", risposta:" + Drain();
+    if (!WinUsb_WritePipe(usb, pout, c, c.Length, out n, IntPtr.Zero)) throw new Exception("comando rifiutato / command rejected, error " + Marshal.GetLastWin32Error());
+    return "sent " + n + " bytes to 0x" + pout.ToString("x") + ", reply:" + Drain();
   }
   public static string Send(byte id, byte on) {
     var c = new byte[] { id, 0, 0xaa, 4, on, 0, 0, 0 };
@@ -66,6 +67,27 @@ public static class Psvr {
   }
 }
 '@
+
+# Impostazioni della pagina, in un file nei Documenti dell'utente
+$setFile = Join-Path $Impostazioni 'impostazioni.json'
+function Read-Settings {
+  if (-not (Test-Path -LiteralPath $setFile)) { return @{ trovate = $false } }
+  try { return @{ trovate = $true; valori = ([IO.File]::ReadAllText($setFile) | ConvertFrom-Json) } }
+  catch { Log "impostazioni illeggibili: $($_.Exception.Message)"; return @{ trovate = $false } }
+}
+function Save-Settings($text) {
+  if ($text.Length -gt 4000) { throw 'impostazioni troppo lunghe' }
+  $in = $text | ConvertFrom-Json
+  $out = [ordered]@{}
+  if ($in.lingua -in 'it', 'en') { $out.lingua = $in.lingua }
+  if ($in.formato -in 'sbs', 'ou', 'mono', 'sbs180', 'ou360') { $out.formato = $in.formato }
+  foreach ($n in @('vicinanza', 30, 150), @('profondita', -50, 50), @('altezza', 50, 220)) {
+    $v = $in.($n[0]); if ($null -ne $v) { $out[$n[0]] = [Math]::Max($n[1], [Math]::Min($n[2], [int]$v)) }
+  }
+  foreach ($n in 'scambia', 'fisso') { $out[$n] = $in.$n -eq $true }
+  New-Item -ItemType Directory -Force (Split-Path $setFile) | Out-Null
+  [IO.File]::WriteAllText($setFile, ($out | ConvertTo-Json))
+}
 
 function Command($name) {
   switch ($name) {
@@ -99,9 +121,15 @@ try {
       $path = $ctx.Request.Url.AbsolutePath.Trim('/')
       if ($ctx.Request.HttpMethod -eq 'GET' -and $path -eq '') {
         $type = 'text/html; charset=utf-8'; $body = [IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'schermo-3d-psvr.html')); $last = Get-Date
+      } elseif ($ctx.Request.HttpMethod -eq 'GET' -and $path -eq 'impostazioni' -and $ctx.Request.Headers['X-PSVR'] -eq '1') {
+        $body = [Text.Encoding]::UTF8.GetBytes((Read-Settings | ConvertTo-Json -Compress -Depth 4))
       } elseif ($ctx.Request.HttpMethod -eq 'POST' -and $ctx.Request.Headers['X-PSVR'] -eq '1') {
         $last = Get-Date
         if ($path -eq 'ping') { $r = @{ ok = $true } }
+        elseif ($path -eq 'impostazioni') {
+          try { Save-Settings (New-Object IO.StreamReader($ctx.Request.InputStream, [Text.Encoding]::UTF8)).ReadToEnd(); $r = @{ ok = $true } }
+          catch { Log "impostazioni ERRORE $($_.Exception.Message)"; $r = @{ ok = $false; info = $_.Exception.Message } }
+        }
         else { try { $m = Command $path; Log "$path $m"; $r = @{ ok = $true; info = $m } } catch { $m = $_.Exception.InnerException; if (-not $m) { $m = $_.Exception }; Log "$path ERRORE $($m.Message)"; $r = @{ ok = $false; info = $m.Message } } }
         $body = [Text.Encoding]::UTF8.GetBytes(($r | ConvertTo-Json -Compress))
       } else { $code = 404 }

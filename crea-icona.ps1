@@ -8,4 +8,4 @@ $s.WorkingDirectory = $PSScriptRoot
 $s.IconLocation = "$env:windir\System32\imageres.dll,103"
 $s.WindowStyle = 7
 $s.Save()
-Write-Host "Icona creata in $Dove"
+if ((Get-UICulture).Name -like 'it*') { Write-Host "Icona creata in $Dove" } else { Write-Host "Icon created in $Dove" }

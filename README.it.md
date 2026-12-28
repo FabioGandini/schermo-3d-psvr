@@ -1,0 +1,126 @@
+# Schermo 3D PSVR
+
+[English](README.md) | **Italiano**
+
+Usa il PlayStation VR (PSVR1) come schermo 3D su Windows, per guardare i video 3D aperti in Chrome.
+Non servono Steam, SteamVR, controller o programmi da scaricare.
+
+![La pagina con i tre passi, le regolazioni e l'anteprima](schermate/pagina.png)
+
+*Le schermate sono in inglese e usano una scena di prova disegnata al computer. La lingua si sceglie in alto a destra nella pagina.*
+
+## Cosa serve
+
+- Windows 11 (provato su Windows 11 Pro) e Google Chrome
+- PSVR1 con la sua Processor Unit (la scatoletta) e l'alimentatore
+- Un'uscita HDMI libera sulla scheda video e una porta USB
+
+## 1. Collegare il visore
+
+1. Collega l'alimentatore alla Processor Unit.
+2. Porta un cavo HDMI dalla **scheda video** all'ingresso **HDMI PS4** della Processor Unit.
+3. Collega il cavo USB dalla Processor Unit al PC.
+4. Attacca il visore alla Processor Unit e accendilo.
+5. Premi `Win+P` e scegli **Estendi**. Il visore non deve essere lo schermo principale.
+
+## 2. Installare (una volta sola)
+
+1. Copia tutti i file in una cartella stabile, da non spostare più.
+2. Chiudi le pagine e i programmi che usano il visore, poi accendilo.
+3. Apri PowerShell **come amministratore** in quella cartella ed esegui:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\installa-driver.ps1
+   ```
+
+   Alla fine deve comparire `FATTO`. Se compare anche che serve un riavvio, basta il punto 4.
+
+4. **Spegni e riaccendi il visore**: solo allora il driver diventa attivo.
+5. Crea l'icona sul desktop (qui non serve essere amministratore):
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\crea-icona.ps1
+   ```
+
+**Cosa cambia sul PC:** lo script assegna il driver WinUSB, già incluso in Windows, solo al canale comandi del PSVR
+(USB `054C:09AF`, interfaccia 5). Con il driver standard quel canale è in sola lettura e il 3D non si può accendere.
+Schermo, audio e sensori non vengono toccati. Il driver vale per la porta USB usata: se la cambi, ripeti i punti 2-4.
+
+## 3. Guardare un video
+
+1. Fai doppio clic sull'icona **Schermo 3D PSVR**, a visore acceso.
+2. Premi **1. Collega il visore** e scegli "PS VR". Deve comparire "Visore collegato".
+3. Avvia il video in una normale finestra di Chrome, premi **2. Scegli il film** e seleziona quella scheda. Poi metti il video a schermo intero nel sito.
+4. Scegli il **Formato** giusto (vedi sotto).
+5. Premi **3. Guarda nel visore** e consenti l'uso degli schermi, se Chrome lo chiede.
+6. Indossa il visore e premi `R` per centrare lo schermo.
+
+Questa è l'immagine che arriva al visore, una metà per occhio. La curvatura compensa le lenti:
+
+![Immagine inviata al visore](schermate/visore.png)
+
+### Quale formato scegliere
+
+![Come si riconoscono i formati](schermate/formati.png)
+
+| Cosa vedi sul sito | Formato |
+|---|---|
+| Due immagini affiancate normali | 3D affiancato |
+| Due immagini affiancate, quasi quadrate, curve o deformate ai bordi | VR 180° affiancato |
+| Due immagini una sopra l'altra | 3D sopra/sotto |
+| Due immagini panoramiche una sopra l'altra | VR 360° sopra/sotto |
+| Una sola immagine | Video normale 2D |
+
+### Tasti durante la visione
+
+| Tasto | Effetto |
+|---|---|
+| `R` | rimette lo schermo davanti a te |
+| `+` `−` o rotella del mouse | avvicina e allontana |
+| `→` `←` | porta l'immagine verso di te o più lontano |
+| `↑` `↓` | immagine più alta o più bassa |
+| `0` | azzera profondità e altezza |
+| `S` | scambia gli occhi, se la profondità sembra al contrario |
+| `Esc` | esce |
+
+Lingua, formato e regolazioni vengono salvati in `Documenti\Schermo 3D PSVR\impostazioni.json`. Per ripartire da zero, cancella quel file a pagina chiusa.
+
+Nei formati VR 180° e 360° vicinanza e altezza non hanno effetto.
+
+## Se qualcosa non va
+
+| Problema | Cosa fare |
+|---|---|
+| "Non accetta comandi" | Spegni e riaccendi il visore, poi premi di nuovo 1. Se continua, ripeti l'installazione del driver sulla porta USB in uso. |
+| L'elenco dei dispositivi è vuoto | Il visore è spento oppure il cavo USB è scollegato. |
+| "Il visore è occupato" | Chiudi SteamVR, iVRy o altre finestre di questa pagina. |
+| "Non vedo lo schermo del visore" | Accendi il visore, premi `Win+P` e scegli Estendi. |
+| I tasti non rispondono | Fai clic sull'immagine del visore: l'ultimo clic era su un'altra finestra. |
+| Immagine schiacciata | Controlla il formato e che il video sia a schermo intero, poi correggi con `↑` e `↓`. |
+| Schermo nero | Probabilmente il sito ha una protezione anticopia. |
+| L'audio non esce dalle cuffie del visore | Prova a scegliere il visore come uscita audio di Windows. |
+
+In fondo alla pagina, **Dettagli tecnici** mostra i comandi inviati e le proporzioni rilevate.
+
+## Tornare al driver originale
+
+A visore acceso, clic destro su `ripristina-driver.ps1` e **Esegui con PowerShell**. Questo script non è ancora stato provato.
+iVRy e programmi simili potrebbero richiedere prima questo ripristino.
+
+## Limiti
+
+- Il video deve essere già in 3D: un video normale resta in 2D.
+- Viene seguita solo la rotazione della testa, non gli spostamenti.
+
+## Come funziona
+
+- `avvia.ps1` apre un piccolo servizio raggiungibile solo da questo PC (`localhost:47853`), mostra la pagina, salva le impostazioni e invia i comandi al visore tramite WinUSB. Si chiude da solo circa 3 minuti dopo la chiusura della pagina.
+- `schermo-3d-psvr.html` cattura la scheda di Chrome, legge i sensori con WebHID e disegna l'immagine per i due occhi con WebGL.
+
+## Crediti
+
+Protocollo del visore e correzione delle lenti ricavati da questi progetti:
+[Monado](https://gitlab.freedesktop.org/monado/monado), [OpenHMD](https://github.com/OpenHMD/OpenHMD),
+[PSVRFramework](https://github.com/gusmanb/PSVRFramework) e [psvr](https://github.com/thestr4ng3r/psvr).
+
+Progetto non ufficiale, non legato a Sony Interactive Entertainment.

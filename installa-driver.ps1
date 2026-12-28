@@ -1,7 +1,10 @@
 # Assegna il driver WinUSB (incluso in Windows) SOLO al canale comandi del PSVR:
 # USB VID_054C PID_09AF interfaccia 5. Va eseguito come amministratore a visore acceso.
 # Per tornare indietro: ripristina-driver.ps1
+# Assigns the WinUSB driver built into Windows ONLY to the PSVR command channel (run as administrator).
 $ErrorActionPreference = 'Stop'
+$it = (Get-UICulture).Name -like 'it*'
+function T($i, $e) { if ($it) { $i } else { $e } }
 $log = Join-Path $PSScriptRoot 'driver-log.txt'
 function Say($m) { Write-Host $m; Add-Content -Path $log -Value $m -Encoding UTF8 }
 Set-Content -Path $log -Value "installazione $(Get-Date -Format s)" -Encoding UTF8
@@ -57,26 +60,26 @@ public static class ForceDriver {
 
 try {
   $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
-  if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'servono i diritti di amministratore' }
+  if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw (T 'servono i diritti di amministratore' 'administrator rights are required') }
   $dev = @(Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -match '^USB\\VID_054C&PID_09AF&MI_05\\' })
-  if ($dev.Count -ne 1) { throw "canale comandi del PSVR non trovato (trovati: $($dev.Count)). Accendi il visore e riprova." }
+  if ($dev.Count -ne 1) { throw (T "canale comandi del PSVR non trovato (trovati: $($dev.Count)). Accendi il visore e riprova." "PSVR command channel not found (found: $($dev.Count)). Turn on the headset and try again.") }
   $id = $dev[0].InstanceId
-  Say "dispositivo: $id"
+  Say ((T 'dispositivo: ' 'device: ') + $id)
   $svc = (Get-PnpDeviceProperty -InstanceId $id -KeyName DEVPKEY_Device_Service).Data
-  Say "driver prima: $svc"
+  Say ((T 'driver prima: ' 'driver before: ') + $svc)
   if ($svc -ne 'WinUSB') {
     Add-Type -TypeDefinition $code
-    Say ('installato: ' + [ForceDriver]::Install($id, "$env:windir\INF\winusb.inf", [Guid]'88BAE032-5A81-49f0-BC3D-A4FF138216D6', 'USB\MS_COMP_WINUSB'))
+    Say ((T 'installato: ' 'installed: ') + [ForceDriver]::Install($id, "$env:windir\INF\winusb.inf", [Guid]'88BAE032-5A81-49f0-BC3D-A4FF138216D6', 'USB\MS_COMP_WINUSB'))
   }
   $key = "HKLM:\SYSTEM\CurrentControlSet\Enum\$id\Device Parameters"
   New-ItemProperty -Path $key -Name DeviceInterfaceGUIDs -PropertyType MultiString -Value @($guid) -Force | Out-Null
-  Say 'identificatore registrato'
+  Say (T 'identificatore registrato' 'identifier registered')
   Say ((& pnputil.exe /restart-device "$id" | Out-String).Trim())
   Start-Sleep 2
-  Say ('driver dopo: ' + (Get-PnpDeviceProperty -InstanceId $id -KeyName DEVPKEY_Device_Service).Data + ', stato ' + (Get-PnpDevice -InstanceId $id).Status)
-  Say 'FATTO'
+  Say ((T 'driver dopo: ' 'driver after: ') + (Get-PnpDeviceProperty -InstanceId $id -KeyName DEVPKEY_Device_Service).Data + (T ', stato ' ', status ') + (Get-PnpDevice -InstanceId $id).Status)
+  Say (T 'FATTO. Ora spegni e riaccendi il visore.' 'DONE. Now turn the headset off and on again.')
 } catch {
-  Say "ERRORE: $($_.Exception.Message)"
-  Say 'Per rimettere tutto come prima esegui ripristina-driver.ps1'
+  Say ((T 'ERRORE: ' 'ERROR: ') + $_.Exception.Message)
+  Say (T 'Per rimettere tutto come prima esegui ripristina-driver.ps1' 'To undo everything run ripristina-driver.ps1')
   exit 1
 }

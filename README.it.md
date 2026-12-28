@@ -100,7 +100,22 @@ Questa è l'immagine che arriva al visore, una metà per occhio. La curvatura co
 2. Nelle impostazioni grafiche del gioco scegli il visore come schermo, a 1920×1080.
 3. Usa i pulsanti sul cavo per centrare e avvicinare lo schermo.
 
-L'immagine è in 2D e girando la testa non si muove la visuale del gioco. Ogni cambio di dimensione ricentra anche lo schermo. In un punto della regolazione, verso le dimensioni piccole, il visore mostra una rotellina per un paio di secondi: è normale, sparisce da sola.
+L'immagine è in 2D. Ogni cambio di dimensione ricentra anche lo schermo. In un punto della regolazione, verso le dimensioni piccole, il visore mostra una rotellina per un paio di secondi: è normale, sparisce da sola.
+
+### Muovere la visuale con la testa
+
+Il movimento della testa può sostituire quello del mouse. Parte sempre spento.
+
+| Pulsante sul cavo | Effetto |
+|---|---|
+| muto tenuto premuto per circa un secondo | accende o spegne, con un segnale acustico dal PC |
+| `+` `−` mentre è acceso | sensibilità |
+| muto breve | ricentra lo schermo, come sempre |
+
+- Mentre è acceso lo schermo passa alla dimensione piccola, che segue la testa. Quando lo spegni torna quella di prima.
+- Agisce solo se davanti c'è una finestra a schermo intero. Spegnilo nei menu e nelle mappe, dove muoverebbe il puntatore.
+- Alcuni giochi possono ignorare un mouse simulato.
+- **Solo giocatore singolo.** Non usarlo nei giochi online: un anti-cheat potrebbe scambiarlo per un trucco.
 
 ## File sul PC
 
@@ -110,7 +125,7 @@ Le regolazioni fatte su un file valgono solo per i file di quel formato. Quelle 
 
 ## Impostazioni salvate
 
-Vicinanza e altezza sono ricordate per ogni formato. Lingua, formato e regolazioni vengono salvati in `Documenti\Schermo 3D PSVR\impostazioni.json`. Per ripartire da zero, cancella quel file a pagina chiusa. La dimensione dello schermo per i giochi è in `dimensione-schermo.txt`, nella stessa cartella.
+Vicinanza e altezza sono ricordate per ogni formato. Lingua, formato e regolazioni vengono salvati in `Documenti\Schermo 3D PSVR\impostazioni.json`. Per ripartire da zero, cancella quel file a pagina chiusa. La dimensione dello schermo per i giochi è in `dimensione-schermo.txt` e la sensibilità della testa in `sensibilita-testa.txt`, nella stessa cartella.
 
 Nei formati VR 180° e 360° vicinanza e altezza non hanno effetto.
 

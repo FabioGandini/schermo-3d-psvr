@@ -100,7 +100,22 @@ This is the image sent to the headset, one half per eye. The curvature compensat
 2. In the game's graphics settings choose the headset as the display, at 1920×1080.
 3. Use the buttons on the cable to center the screen and bring it closer.
 
-The image is 2D and turning your head does not move the game camera. Every size change also centers the screen. At one point of the range, toward the small sizes, the headset shows a spinner for a couple of seconds: this is normal and goes away by itself.
+The image is 2D. Every size change also centers the screen. At one point of the range, toward the small sizes, the headset shows a spinner for a couple of seconds: this is normal and goes away by itself.
+
+### Move the view with your head
+
+Head movement can replace mouse movement. It is always off at startup.
+
+| Button on the cable | Effect |
+|---|---|
+| mute held for about a second | turns it on or off, with a sound from the PC |
+| `+` `−` while it is on | sensitivity |
+| short press on mute | centers the screen, as usual |
+
+- While it is on, the screen switches to the small size, which follows your head. The previous size comes back when you turn it off.
+- It only acts when a full-screen window is in front. Turn it off in menus and maps, where it would move the pointer.
+- Some games may ignore a simulated mouse.
+- **Single player only.** Do not use it in online games: an anti-cheat could mistake it for a cheat.
 
 ## Files on your PC
 
@@ -110,7 +125,7 @@ Adjustments made on a file apply only to files of that format. Your usual ones c
 
 ## Saved settings
 
-Closeness and height are remembered for each format. Language, format and adjustments are saved in `Documents\Schermo 3D PSVR\impostazioni.json`. To start over, delete that file while the page is closed. The screen size for games is in `dimensione-schermo.txt`, in the same folder.
+Closeness and height are remembered for each format. Language, format and adjustments are saved in `Documents\Schermo 3D PSVR\impostazioni.json`. To start over, delete that file while the page is closed. The screen size for games is in `dimensione-schermo.txt` and the head sensitivity in `sensibilita-testa.txt`, in the same folder.
 
 Closeness and height have no effect in the VR 180° and 360° formats.
 

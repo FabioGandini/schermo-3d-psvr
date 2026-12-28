@@ -68,7 +68,7 @@ public static class Psvr {
     return "sent " + n + " bytes to 0x" + pout.ToString("x") + ", reply:" + Drain() + (before == "" ? "" : ", before:" + before);
   }
   public static string Send(byte id, byte on) {
-    if (id == 0x23) Vr = on == 1;
+    if (id == 0x23) { Vr = on == 1; if (Vr) SetLook(false); }
     string r = Try(new byte[] { id, 0, 0xaa, 4, on, 0, 0, 0 });
     if (id == 0x17 && on == 1) lock (gate) { due = DateTime.Now.AddSeconds(5); }   // a visore acceso rimette la dimensione salvata
     return r;
@@ -80,11 +80,91 @@ public static class Psvr {
   public static volatile bool Vr, Connected;
   public static readonly ConcurrentQueue<string> Messages = new ConcurrentQueue<string>();
   const int Min = 26, Max = 80, Step = 4;
-  static volatile int size = 69; static volatile bool apply, center; static bool nudge; static string store;
+  static volatile int size = 69; static volatile bool apply, center; static bool nudge; static string store, sensStore;
   public static void StartButtons(string sizeFile) {
-    store = sizeFile; int v;
+    store = sizeFile; sensStore = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(sizeFile), "sensibilita-testa.txt"); int v;
+    try { if (File.Exists(sensStore) && int.TryParse(File.ReadAllText(sensStore).Trim(), out v)) sens = Math.Max(SensMin, Math.Min(SensMax, v)); } catch (IOException) {}
     try { if (File.Exists(store) && int.TryParse(File.ReadAllText(store).Trim(), out v)) { size = Math.Max(Min, Math.Min(Max, v)); } } catch (IOException) {}
     foreach (ThreadStart f in new ThreadStart[] { Listen, Work }) { var t = new Thread(f); t.IsBackground = true; t.Start(); }
+  }
+  // Visuale con la testa nei giochi: il movimento del visore diventa movimento del mouse.
+  // Parte sempre spenta; agisce solo se davanti c'e' una finestra a schermo intero.
+  [StructLayout(LayoutKind.Sequential)] struct Mi { public int dx, dy; public uint data, flags, time; public IntPtr extra; }
+  [StructLayout(LayoutKind.Sequential)] struct In { public int type; public Mi mi; }
+  [StructLayout(LayoutKind.Sequential)] struct Rc { public int l, t, r, b; }
+  [StructLayout(LayoutKind.Sequential)] struct Mo { public int cb; public Rc all, work; public uint flags; }
+  [DllImport("user32.dll",SetLastError=true)] static extern uint SendInput(uint n, In[] i, int cb);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr w, out Rc r);
+  [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr w, uint f);
+  [DllImport("user32.dll")] static extern bool GetMonitorInfoW(IntPtr m, ref Mo i);
+  [DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr w, int i);
+  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassNameW(IntPtr w, System.Text.StringBuilder s, int n);
+  public const int SensMin = 5, SensMax = 100;   // punti del mouse per ogni grado
+  const int Small = 38;                          // fino a 40 lo schermo del visore segue la testa
+  static volatile bool look; static volatile int sens = 25; static volatile bool beep, saveSens;
+  public static bool Look { get { return look; } }
+  public static int Sens { get { return sens; } set { sens = Math.Max(SensMin, Math.Min(SensMax, value)); saveSens = true; } }
+  public static bool SetLook(bool on) {
+    if (on && (Vr || !Connected)) return false;
+    if (on == look) return true;
+    look = on; beep = true; if (Connected && size > Small) apply = true;
+    Messages.Enqueue("visuale con la testa " + (on ? "accesa, sensibilita' " + sens : "spenta")); return true;
+  }
+  public static bool FullScreen() {
+    IntPtr w = GetForegroundWindow(); if (w == IntPtr.Zero) return false;
+    if ((GetWindowLongW(w, -16) & 0xC00000) == 0xC00000) return false;   // ha la barra del titolo
+    var c = new System.Text.StringBuilder(64); GetClassNameW(w, c, 64); string n = c.ToString();
+    if (n == "Progman" || n == "WorkerW" || n == "Shell_TrayWnd") return false;
+    Rc r; var m = new Mo(); m.cb = Marshal.SizeOf(typeof(Mo));
+    if (!GetWindowRect(w, out r) || !GetMonitorInfoW(MonitorFromWindow(w, 2), ref m)) return false;
+    return r.l <= m.all.l && r.t <= m.all.t && r.r >= m.all.r && r.b >= m.all.b;
+  }
+  public static uint Move(int dx, int dy) { var i = new In[1]; i[0].mi.dx = dx; i[0].mi.dy = dy; i[0].mi.flags = 1; return SendInput(1, i, Marshal.SizeOf(typeof(In))); }
+  static double[] up = { 0, 1, 0 }, drift = { 0, 0, 0 }; static double still; static int tick = -1;
+  // Gradi di rotazione (destra, basso) contenuti in un pacchetto; b[0] e' il numero del report
+  public static double[] Turn(byte[] b) {
+    double right = 0, down = 0;
+    for (int o = 17; o <= 33; o += 16) {
+      int t = b[o] | b[o + 1] << 8 | b[o + 2] << 16, us = tick < 0 ? 500 : (t - tick) & 0xffffff; tick = t;
+      if (us < 100 || us > 20000) us = 500;
+      double dt = us * 1e-6; var v = new double[6];
+      for (int i = 0; i < 6; i++) v[i] = BitConverter.ToInt16(b, o + 4 + i * 2);
+      double[] g = { v[1] * 0.00105, v[0] * 0.00105, -v[2] * 0.00105 }, a = { v[4] / 16384, v[3] / 16384, -v[5] / 16384 };
+      double an = Math.Sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+      still = Math.Sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]) < 0.06 && Math.Abs(an - 1) < 0.06 ? still + dt : 0;
+      for (int i = 0; i < 3; i++) { if (still > 0.7) drift[i] += (g[i] - drift[i]) * Math.Min(1, dt * 0.8); g[i] -= drift[i]; }
+      // direzione "su" vista dalla testa: segue la rotazione e si corregge piano con la gravita'
+      double ux = up[0] - (g[1] * up[2] - g[2] * up[1]) * dt, uy = up[1] - (g[2] * up[0] - g[0] * up[2]) * dt, uz = up[2] - (g[0] * up[1] - g[1] * up[0]) * dt;
+      if (an > 0.8 && an < 1.2) { ux += (a[0] / an - ux) * dt * 2; uy += (a[1] / an - uy) * dt * 2; uz += (a[2] / an - uz) * dt * 2; }
+      double un = Math.Sqrt(ux * ux + uy * uy + uz * uz); up[0] = ux / un; up[1] = uy / un; up[2] = uz / un;
+      double speed = Math.Sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]), k = Math.Min(1, speed / 0.03) * dt * 180 / Math.PI;   // attenua il tremolio
+      double hn = Math.Sqrt(up[0] * up[0] + up[1] * up[1]);
+      right -= (g[0] * up[0] + g[1] * up[1] + g[2] * up[2]) * k;
+      if (hn > 0.2) down -= (g[0] * up[1] - g[1] * up[0]) / hn * k;
+    }
+    return new double[] { right, down };
+  }
+  static int last, since; static bool held;
+  public static void Press(int now) {
+    int down = now & ~last, released = last & ~now; last = now;
+    if (Vr) { held = false; return; }
+    int plus = (down & 2) != 0 ? 1 : (down & 4) != 0 ? -1 : 0;
+    if (plus != 0 && look) { Sens = sens + plus * Math.Max(1, sens / 8); Messages.Enqueue("sensibilita' " + sens); }
+    else if (plus != 0) { size = Math.Max(Min, Math.Min(Max, size + plus * Step)); apply = true; }
+    // muto: tocco breve ricentra, tenuto premuto accende o spegne la visuale con la testa
+    if ((down & 8) != 0) { held = true; since = Environment.TickCount; }
+    if (held && Environment.TickCount - since > 900) { held = false; SetLook(!look); }
+    if ((released & 8) != 0 && held) { held = false; center = true; }
+  }
+  static double restX, restY; static int nextCheck; static bool game;
+  static void Head(byte[] b) {
+    double[] d = Turn(b);
+    if (!look || Vr) { restX = restY = 0; return; }
+    int now = Environment.TickCount; if (now - nextCheck >= 0) { game = FullScreen(); nextCheck = now + 250; }
+    if (!game) { restX = restY = 0; return; }
+    restX += d[0] * sens; restY += d[1] * sens; int x = (int)restX, y = (int)restY;
+    if (x != 0 || y != 0) { restX -= x; restY -= y; Move(x, y); }
   }
   static void Listen() {
     var hid = new Guid("4d1e55b2-f16f-11cf-88cb-001111000030");
@@ -94,23 +174,20 @@ public static class Psvr {
         if (p != null) {
           var h = CreateFileW(p, 0x80000000, 3, IntPtr.Zero, 3, 0x40000000, IntPtr.Zero);
           if (!h.IsInvalid) using (var fs = new FileStream(h, FileAccess.Read, 1, true)) {
-            Vr = false; var b = new byte[65]; int last = 0;
+            Vr = false; var b = new byte[65]; last = 0; held = false;
             while (true) {
               // a visore spento la scatoletta resta collegata ma non manda dati
               var read = fs.ReadAsync(b, 0, 65);
-              if (!read.Wait(5000)) { if (Connected) Messages.Enqueue("visore spento"); Connected = false; last = 0; }
+              if (!read.Wait(5000)) { if (Connected) Messages.Enqueue("visore spento"); Connected = false; last = 0; held = false; SetLook(false); }
               if (read.Result != 65) break;
               if (!Connected) { Connected = true; fresh = true; Messages.Enqueue("visore acceso"); }   // nessun comando qui: aspetta i pulsanti
-              int down = b[1] & ~last; last = b[1];
-              if (down == 0 || Vr) continue;
-              if ((down & 2) != 0) { size = Math.Min(Max, size + Step); apply = true; }
-              if ((down & 4) != 0) { size = Math.Max(Min, size - Step); apply = true; }
-              if ((down & 8) != 0) center = true;
+              Head(b);
+              Press(b[1]);
             }
           }
         }
       } catch (Exception) {}   // visore spento o scollegato: riprova
-      Connected = false; Thread.Sleep(2000);
+      Connected = false; SetLook(false); Thread.Sleep(2000);
     }
   }
   static DateTime due = DateTime.MaxValue;
@@ -119,15 +196,17 @@ public static class Psvr {
     while (true) {
       Thread.Sleep(50);
       lock (gate) { if (DateTime.Now >= due) { due = DateTime.MaxValue; if (!Vr) apply = true; } }
+      if (saveSens) { saveSens = false; try { Directory.CreateDirectory(System.IO.Path.GetDirectoryName(sensStore)); File.WriteAllText(sensStore, sens.ToString()); } catch (IOException) {} }
+      if (beep) { beep = false; if (look) { Console.Beep(700, 120); Console.Beep(1100, 160); } else { Console.Beep(1100, 120); Console.Beep(600, 160); } }
       if (Vr || !(apply || center)) continue;
-      bool a = apply; apply = center = false; int s = size;
+      bool a = apply; apply = center = false; int s = look ? Math.Min(size, Small) : size;
       nudge = a ? false : !nudge;   // stessa dimensione piu' o meno 1: il visore ricentra
       int send = nudge ? (s >= Max ? s - 1 : s + 1) : s;
       try {
         if (fresh) { Messages.Enqueue("schermo normale " + Try(new byte[] { 0x23, 0, 0xaa, 4, 0, 0, 0, 0 })); fresh = false; Thread.Sleep(1000); if (Vr) continue; }
         string r = Try(new byte[] { 0x21, 0, 0xaa, 16, 0xC0, (byte)send, 50, 0x14, 0, 0, 0, 0, 0, 0, 0x20, 0, 0, 0, 1, 0 });
         Messages.Enqueue((a ? "dimensione " : "ricentra, dimensione ") + send + " " + r);
-        if (a) { Directory.CreateDirectory(System.IO.Path.GetDirectoryName(store)); File.WriteAllText(store, s.ToString()); }
+        if (a) { Directory.CreateDirectory(System.IO.Path.GetDirectoryName(store)); File.WriteAllText(store, size.ToString()); }
       } catch (Exception e) { Messages.Enqueue("pulsanti ERRORE " + e.Message); }
       Thread.Sleep(350);   // mai comandi troppo ravvicinati
     }
@@ -194,6 +273,7 @@ function Install-Driver {
   catch { Log "installazione driver non avviata: $($_.Exception.Message)"; return @{ ok = $false; info = 'annullata' } }
 }
 
+function Look-State { @{ ok = $true; sguardo = [Psvr]::Look; sensibilita = [Psvr]::Sens; visore = [Psvr]::Connected } }
 function Command($name) {
   switch ($name) {
     'accendi' { [Psvr]::Send(0x17, 1) }
@@ -234,7 +314,13 @@ try {
         $body = [Text.Encoding]::UTF8.GetBytes((Read-Settings | ConvertTo-Json -Compress -Depth 4))
       } elseif ($ctx.Request.HttpMethod -eq 'POST' -and $ctx.Request.Headers['X-PSVR'] -eq '1') {
         $last = Get-Date
-        if ($path -eq 'ping') { $r = @{ ok = $true } }
+        if ($path -eq 'ping') { $r = Look-State }
+        elseif ($path -eq 'sguardo') {
+          $in = (New-Object IO.StreamReader($ctx.Request.InputStream, [Text.Encoding]::UTF8)).ReadToEnd() | ConvertFrom-Json
+          if ($null -ne $in.sensibilita) { [Psvr]::Sens = [int]$in.sensibilita }
+          if ($null -ne $in.attivo) { [void][Psvr]::SetLook($in.attivo -eq $true) }
+          $r = Look-State
+        }
         elseif ($path -eq 'driver') { $r = Driver-State }
         elseif ($path -eq 'driver/installa') { $r = Install-Driver; $last = Get-Date }
         elseif ($path -eq 'impostazioni') {

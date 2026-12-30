@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Schermo 3D PSVR - WebXR (prova)",
+  "version": "0.1",
+  "description": "Presenta il PSVR1 come visore WebXR. Prova: agisce solo sugli esempi ufficiali di WebXR.",
+  "minimum_chrome_version": "117",
+  "background": { "service_worker": "fondo.js" },
+  "action": { "default_title": "Schermo 3D PSVR" },
+  "options_page": "visore.html",
+  "permissions": ["system.display"],
+  "host_permissions": ["http://localhost:47853/*"],
+  "content_scripts": [
+    { "matches": ["https://immersive-web.github.io/webxr-samples/*"], "js": ["ponte.js"], "run_at": "document_start", "all_frames": true },
+    { "matches": ["https://immersive-web.github.io/webxr-samples/*"], "js": ["finto-visore.js"], "run_at": "document_start", "all_frames": true, "world": "MAIN" }
+  ]
+}

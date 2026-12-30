@@ -124,6 +124,25 @@ With **Open a file from this PC** the app detects the 3D format from the file na
 
 Adjustments made on a file apply only to files of that format. Your usual ones come back when you choose a video from a site or reopen the page.
 
+## WebXR sites (experimental)
+
+`estensione-webxr` is a Chrome extension that presents the PSVR to web pages as a WebXR headset, without SteamVR. It moves the Chrome window to the headset, corrects the image for the lenses and passes head rotation to the page.
+
+It is a first trial: **it only acts on the [official WebXR samples](https://immersive-web.github.io/webxr-samples/)**, and so far it has been tested with a simulated headset, not yet on a real one.
+
+1. Open `chrome://extensions`, turn on **Developer mode**, press **Load unpacked** and choose the `estensione-webxr` folder.
+2. Turn on the headset and open the **Schermo 3D PSVR** app: it must stay open.
+3. On the extension page press **Connect the headset**. All three lines must turn green.
+4. Open the [demo page](https://immersive-web.github.io/webxr-samples/immersive-vr-session.html) and press **Enter VR**.
+
+| Control | Effect |
+|---|---|
+| mute on the cable, or `R` | centers the view |
+| mute held for about a second, or `Esc` | exits and puts the window back on the monitor |
+| mouse click or `Space` | selects what you are looking at |
+
+There is no support for hand controllers or for head position, only rotation.
+
 ## Saved settings
 
 Closeness and height are remembered for each format. Language, format and adjustments are saved in `Documents\Schermo 3D PSVR\impostazioni.json`. To start over, delete that file while the page is closed. The screen size for games is in `dimensione-schermo.txt` and the head sensitivity in `sensibilita-testa.txt`, in the same folder.

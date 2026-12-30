@@ -124,6 +124,25 @@ Con **Apri un file dal PC** l'app riconosce il formato 3D dal nome del file (per
 
 Le regolazioni fatte su un file valgono solo per i file di quel formato. Quelle abituali tornano quando scegli un video da un sito o riapri la pagina.
 
+## Siti WebXR (sperimentale)
+
+`estensione-webxr` è un'estensione per Chrome che presenta il PSVR alle pagine web come visore WebXR, senza SteamVR. Sposta la finestra di Chrome nel visore, corregge l'immagine per le lenti e passa alla pagina la rotazione della testa.
+
+È una prima prova: **agisce solo sugli [esempi ufficiali di WebXR](https://immersive-web.github.io/webxr-samples/)** e finora è stata provata con un visore simulato, non ancora con uno vero.
+
+1. Apri `chrome://extensions`, attiva **Modalità sviluppatore**, premi **Carica estensione non pacchettizzata** e scegli la cartella `estensione-webxr`.
+2. Accendi il visore e apri l'app **Schermo 3D PSVR**: deve restare aperta.
+3. Nella pagina dell'estensione premi **Collega il visore**. Le tre righe devono diventare verdi.
+4. Apri la [pagina dimostrativa](https://immersive-web.github.io/webxr-samples/immersive-vr-session.html) e premi **Enter VR**.
+
+| Comando | Effetto |
+|---|---|
+| muto sul cavo, oppure `R` | centra la visuale |
+| muto tenuto premuto per circa un secondo, oppure `Esc` | esce e riporta la finestra sul monitor |
+| clic del mouse o `Spazio` | seleziona quello che stai guardando |
+
+I controller da tenere in mano e la posizione della testa non sono supportati: viene seguita solo la rotazione.
+
 ## Impostazioni salvate
 
 Vicinanza e altezza sono ricordate per ogni formato. Lingua, formato e regolazioni vengono salvati in `Documenti\Schermo 3D PSVR\impostazioni.json`. Per ripartire da zero, cancella quel file a pagina chiusa. La dimensione dello schermo per i giochi è in `dimensione-schermo.txt` e la sensibilità della testa in `sensibilita-testa.txt`, nella stessa cartella.

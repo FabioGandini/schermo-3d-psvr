@@ -22,10 +22,16 @@
   .opts { display:flex; flex-wrap:wrap; gap:14px 22px; align-items:center; margin:18px 0; }
   .opts label { display:flex; align-items:center; gap:8px; }
   #view { display:block; width:100%; aspect-ratio:16/9; background:#000; border-radius:10px; }
+  #view:focus { outline:none; }
   #view:fullscreen { width:100vw; height:100vh; border-radius:0; cursor:none; }
   kbd { background:#2a3242; border:1px solid var(--line); border-radius:5px; padding:1px 7px; font:inherit; font-size:14px; }
   .keys { color:var(--dim); margin:14px 0 0; }
   details { margin-top:16px; color:var(--dim); } pre { white-space:pre-wrap; font-size:13px; }
+  .play { display:flex; align-items:center; gap:10px; margin-top:12px; }
+  .play[hidden] { display:none; }
+  .play button { white-space:nowrap; } #bPlay { min-width:92px; }
+  .play input { flex:1; min-width:60px; }
+  .play output { color:var(--dim); white-space:nowrap; font-variant-numeric:tabular-nums; }
   @media (max-width:640px) { .step { grid-template-columns:1fr; } }
 </style>
 </head>
@@ -59,8 +65,9 @@
   </div>
   <p id="sFmt" role="status"></p>
 
-  <canvas id="view" width="1920" height="1080" aria-label="Anteprima dell'immagine inviata al visore"></canvas>
-  <p class="keys" id="keys"><kbd>R</kbd> rimette lo schermo davanti a te &nbsp; <kbd>+</kbd> <kbd>−</kbd> o rotella del mouse: avvicina e allontana &nbsp; <kbd>←</kbd> <kbd>→</kbd> profondità &nbsp; <kbd>↑</kbd> <kbd>↓</kbd> altezza &nbsp; <kbd>0</kbd> riporta profondità, altezza, nitidezza e distanza occhi ai valori iniziali &nbsp; <kbd>,</kbd> <kbd>.</kbd> nitidezza &nbsp; <kbd>K</kbd> <kbd>L</kbd> distanza occhi &nbsp; <kbd>S</kbd> scambia gli occhi &nbsp; <kbd>Esc</kbd> esce</p>
+  <canvas id="view" tabindex="-1" width="1920" height="1080" aria-label="Anteprima dell'immagine inviata al visore"></canvas>
+  <div class="play" id="play" hidden><button id="bPlay">Pausa</button><button id="bBack">−10 s</button><button id="bFwd">+10 s</button><input id="seek" type="range" min="0" max="1" step="1" value="0"><output id="time"></output></div>
+  <p class="keys" id="keys"><kbd>R</kbd> rimette lo schermo davanti a te &nbsp; <kbd>+</kbd> <kbd>−</kbd> o rotella del mouse: avvicina e allontana &nbsp; <kbd>←</kbd> <kbd>→</kbd> profondità &nbsp; <kbd>↑</kbd> <kbd>↓</kbd> altezza &nbsp; <kbd>0</kbd> riporta profondità, altezza, nitidezza e distanza occhi ai valori iniziali &nbsp; <kbd>,</kbd> <kbd>.</kbd> nitidezza &nbsp; <kbd>K</kbd> <kbd>L</kbd> distanza occhi &nbsp; <kbd>S</kbd> scambia gli occhi &nbsp; <kbd>Esc</kbd> esce &nbsp; Con un file aperto: <kbd>Spazio</kbd> pausa, <kbd>A</kbd> <kbd>D</kbd> indietro e avanti di 10 secondi. Nel visore muovi il mouse per far comparire i comandi.</p>
   <p class="keys" data-t="wire"></p>
   <div class="opts">
     <label><input id="look" type="checkbox"> <span data-t="look">Nei giochi: muovi la visuale con la testa</span></label>
@@ -90,7 +97,7 @@ const TEXT = {
     "fmtMine": "Formato scelto da te: {x}. Queste regolazioni valgono solo per i file: quelle abituali tornano quando scegli un video da un sito o riapri la pagina.",
     "sharp": "Nitidezza",
     "ipd": "Distanza occhi",
-    "wire": "Pulsanti sul cavo del visore: muto ricentra lo schermo, + e − lo avvicinano e lo allontanano (e cambiano anche il volume delle cuffie). Funzionano anche nei giochi, con il visore come schermo normale: in quel caso puoi chiudere questa pagina.",
+    "wire": "Per tornare dal visore a questa pagina: premi Esc, tieni premuto muto sul cavo per circa un secondo oppure fai di nuovo doppio clic sull'icona dell'app. Pulsanti sul cavo del visore: muto ricentra lo schermo, + e − lo avvicinano e lo allontanano (e cambiano anche il volume delle cuffie). Funzionano anche nei giochi, con il visore come schermo normale: in quel caso puoi chiudere questa pagina.",
     "bDrv": "Installa driver",
     "drvMissing": "Manca il driver che accende il 3D: è già incluso in Windows, basta attivarlo una volta. Premi il pulsante e conferma la richiesta di amministratore.",
     "drvAsk": "Conferma la richiesta di amministratore di Windows. Se non la vedi, cerca l'icona lampeggiante sulla barra delle applicazioni.",
@@ -121,7 +128,7 @@ const TEXT = {
     "file": "Apri un file dal PC",
     "preview": "Anteprima dell'immagine inviata al visore",
     "tech": "Dettagli tecnici",
-    "keys": "<kbd>R</kbd> rimette lo schermo davanti a te &nbsp; <kbd>+</kbd> <kbd>−</kbd> o rotella del mouse: avvicina e allontana &nbsp; <kbd>←</kbd> <kbd>→</kbd> profondità &nbsp; <kbd>↑</kbd> <kbd>↓</kbd> altezza &nbsp; <kbd>0</kbd> riporta profondità, altezza, nitidezza e distanza occhi ai valori iniziali &nbsp; <kbd>,</kbd> <kbd>.</kbd> nitidezza &nbsp; <kbd>K</kbd> <kbd>L</kbd> distanza occhi &nbsp; <kbd>S</kbd> scambia gli occhi &nbsp; <kbd>Esc</kbd> esce",
+    "keys": "<kbd>R</kbd> rimette lo schermo davanti a te &nbsp; <kbd>+</kbd> <kbd>−</kbd> o rotella del mouse: avvicina e allontana &nbsp; <kbd>←</kbd> <kbd>→</kbd> profondità &nbsp; <kbd>↑</kbd> <kbd>↓</kbd> altezza &nbsp; <kbd>0</kbd> riporta profondità, altezza, nitidezza e distanza occhi ai valori iniziali &nbsp; <kbd>,</kbd> <kbd>.</kbd> nitidezza &nbsp; <kbd>K</kbd> <kbd>L</kbd> distanza occhi &nbsp; <kbd>S</kbd> scambia gli occhi &nbsp; <kbd>Esc</kbd> esce &nbsp; Con un file aperto: <kbd>Spazio</kbd> pausa, <kbd>A</kbd> <kbd>D</kbd> indietro e avanti di 10 secondi. Nel visore muovi il mouse per far comparire i comandi.",
     "hidIcon": "Apri questa pagina dall'icona \"Schermo 3D PSVR\", altrimenti il 3D non si accende.",
     "hidCheck": "Visore collegato, controllo i sensori…",
     "hidNoCmd": "Visore trovato, ma non accetta comandi. Spegnilo, riaccendilo e premi di nuovo 1.",
@@ -141,7 +148,12 @@ const TEXT = {
     "hidFail": "Collegamento non riuscito: {x}",
     "tabNone": "Nessuna scheda scelta.",
     "tabFail": "Non riesco a leggere la scheda: {x}",
-    "fileOk": "File aperto: {x}. Barra spaziatrice per la pausa.",
+    "fileOk": "File aperto: {x}. I comandi sono sotto l'immagine.",
+    "play": "Play",
+    "pause": "Pausa",
+    "back": "Indietro di 10 secondi",
+    "fwd": "Avanti di 10 secondi",
+    "seek": "Posizione nel film",
     "goOk": "In visione. Indossa il visore e premi R per centrare lo schermo.",
     "goNo3d": "Schermo attivo, ma il 3D no: fai prima il passo 1.",
     "ready": "Visore pronto",
@@ -159,7 +171,7 @@ const TEXT = {
     "fmtMine": "Format chosen by you: {x}. These adjustments apply to files only: your usual ones come back when you choose a video from a site or reopen the page.",
     "sharp": "Sharpness",
     "ipd": "Eye distance",
-    "wire": "Buttons on the headset cable: mute centers the screen, + and − bring it closer or farther (and also change the earphone volume). They work in games too, with the headset as a normal display: in that case you can close this page.",
+    "wire": "To come back from the headset to this page: press Esc, hold mute on the cable for about a second, or double-click the app icon again. Buttons on the headset cable: mute centers the screen, + and − bring it closer or farther (and also change the earphone volume). They work in games too, with the headset as a normal display: in that case you can close this page.",
     "bDrv": "Install driver",
     "drvMissing": "The driver that turns 3D on is missing: it is built into Windows and only needs enabling once. Press the button and accept the administrator request.",
     "drvAsk": "Accept the Windows administrator request. If you do not see it, look for the flashing icon on the taskbar.",
@@ -190,7 +202,7 @@ const TEXT = {
     "file": "Open a file from this PC",
     "preview": "Preview of the image sent to the headset",
     "tech": "Technical details",
-    "keys": "<kbd>R</kbd> puts the screen back in front of you &nbsp; <kbd>+</kbd> <kbd>−</kbd> or mouse wheel: closer and farther &nbsp; <kbd>←</kbd> <kbd>→</kbd> depth &nbsp; <kbd>↑</kbd> <kbd>↓</kbd> height &nbsp; <kbd>0</kbd> resets depth, height, sharpness and eye distance &nbsp; <kbd>,</kbd> <kbd>.</kbd> sharpness &nbsp; <kbd>K</kbd> <kbd>L</kbd> eye distance &nbsp; <kbd>S</kbd> swaps eyes &nbsp; <kbd>Esc</kbd> exits",
+    "keys": "<kbd>R</kbd> puts the screen back in front of you &nbsp; <kbd>+</kbd> <kbd>−</kbd> or mouse wheel: closer and farther &nbsp; <kbd>←</kbd> <kbd>→</kbd> depth &nbsp; <kbd>↑</kbd> <kbd>↓</kbd> height &nbsp; <kbd>0</kbd> resets depth, height, sharpness and eye distance &nbsp; <kbd>,</kbd> <kbd>.</kbd> sharpness &nbsp; <kbd>K</kbd> <kbd>L</kbd> eye distance &nbsp; <kbd>S</kbd> swaps eyes &nbsp; <kbd>Esc</kbd> exits &nbsp; With a file open: <kbd>Space</kbd> pauses, <kbd>A</kbd> <kbd>D</kbd> go back and forward 10 seconds. In the headset, move the mouse to show the controls.",
     "hidIcon": "Open this page from the \"Schermo 3D PSVR\" icon, otherwise 3D will not turn on.",
     "hidCheck": "Headset connected, checking the sensors…",
     "hidNoCmd": "Headset found, but it does not accept commands. Turn it off and on, then press 1 again.",
@@ -210,7 +222,12 @@ const TEXT = {
     "hidFail": "Connection failed: {x}",
     "tabNone": "No tab chosen.",
     "tabFail": "Cannot capture the tab: {x}",
-    "fileOk": "File opened: {x}. Press space to pause.",
+    "fileOk": "File opened: {x}. The controls are below the image.",
+    "play": "Play",
+    "pause": "Pause",
+    "back": "Back 10 seconds",
+    "fwd": "Forward 10 seconds",
+    "seek": "Position in the video",
     "goOk": "Playing. Put on the headset and press R to center the screen.",
     "goNo3d": "The screen is on but 3D is not: do step 1 first.",
     "ready": "Headset ready",
@@ -232,7 +249,7 @@ translate();
 
 /* ---------- Visore: sensori (WebHID) e comandi ---------- */
 const VID = 0x054c, PID = 0x09af;
-let hidDevices = [], packets = 0, lastButtons = 0;
+let hidDevices = [], packets = 0, lastButtons = 0, muteSince = 0;
 
 // I comandi passano dal programma di avvio (avvia.ps1), che parla con il visore tramite WinUSB
 async function send(cmd) {
@@ -361,7 +378,9 @@ function onReport(e) {
     fuse([s(1) * 0.00105, s(0) * 0.00105, -s(2) * 0.00105], [s(4) / 16384, s(3) / 16384, -s(5) / 16384], dt * 1e-6);
   }
   const b = v.getUint8(0);
-  if ((b & 8) && !(lastButtons & 8)) recenter(); // tasto microfono sul cavo
+  if ((b & 8) && !(lastButtons & 8)) { recenter(); muteSince = performance.now(); } // tasto microfono sul cavo
+  if (!(b & 8)) muteSince = 0;
+  else if (muteSince && performance.now() - muteSince > 1000) { muteSince = 0; endView(); }   // tenuto premuto: torna alla pagina sul monitor
   if ((b & 2) && !(lastButtons & 2)) nudge('size', 4);  // tasti volume sul cavo
   if ((b & 4) && !(lastButtons & 4)) nudge('size', -4);
   lastButtons = b;
@@ -409,6 +428,54 @@ $('file').onchange = async e => {
   try { await vid.play(); say('sTab', 'fileOk', 'ok', f.name); enterFile(guessFormat(f.name, vid.videoWidth, vid.videoHeight)); }
   catch (err) { say('sTab', 'fileBad', 'bad'); }
 };
+
+/* Comandi per i file: riga sotto l'anteprima e pannello dentro il visore */
+const isFile = () => !stream && vid.hasAttribute('src') && !vid.error;
+const length = () => isFinite(vid.duration) ? vid.duration : 0;
+const clock = s => { s = Math.floor(s || 0); const m = Math.floor(s / 60) % 60, h = Math.floor(s / 3600), z = v => String(v).padStart(2, '0'); return (h ? h + ':' + z(m) : m) + ':' + z(s % 60); };
+const toggle = () => { if (isFile()) { vid.paused ? vid.play().catch(() => {}) : vid.pause(); } };
+const seekTo = s => { if (isFile() && length()) vid.currentTime = Math.max(0, Math.min(length() - 0.05, s)); };
+const jump = d => seekTo(vid.currentTime + d);
+function playSync() {
+  const on = isFile() && vid.readyState > 0, sig = [on, vid.paused, Math.floor(vid.currentTime), length(), lang].join();
+  if (playSync.last === sig) return; playSync.last = sig;
+  $('play').hidden = !on; if (!on) return;
+  $('bPlay').textContent = t(vid.paused ? 'play' : 'pause');
+  $('bBack').ariaLabel = $('bBack').title = t('back'); $('bFwd').ariaLabel = $('bFwd').title = t('fwd'); $('seek').ariaLabel = t('seek');
+  $('seek').max = Math.max(1, Math.floor(length())); $('seek').value = vid.currentTime; $('seek').disabled = !length();
+  $('time').value = clock(vid.currentTime) + ' / ' + (length() ? clock(length()) : '–');
+}
+$('bPlay').onclick = toggle; $('bBack').onclick = () => jump(-10); $('bFwd').onclick = () => jump(10);
+$('seek').oninput = () => seekTo(+$('seek').value);
+
+// Pannello nel visore: tutta la corsa del mouse corrisponde al pannello, cosi' il puntatore si vede uguale nei due occhi
+const PW = 1024, PH = 256, X0 = 48, X1 = PW - 48;
+const panel = document.createElement('canvas'); panel.width = PW; panel.height = PH;
+let panelUntil = 0, mouse = null, dragging = false;
+const showPanel = () => { panelUntil = performance.now() + 3000; };
+const zone = m => m.y > 158 ? 'bar' : m.x < 432 ? 'back' : m.x > 592 ? 'fwd' : 'play';
+const place = e => { const b = $('view').getBoundingClientRect(); mouse = { x: (e.clientX - b.left) / b.width * PW, y: (e.clientY - b.top) / b.height * PH }; };
+const toBar = () => seekTo((mouse.x - X0) / (X1 - X0) * length());
+function drawPanel() {
+  const x = panel.getContext('2d'), z = mouse && zone(mouse);
+  x.clearRect(0, 0, PW, PH);
+  x.fillStyle = 'rgba(16,20,28,.9)'; x.beginPath(); x.roundRect(0, 0, PW, PH, 28); x.fill();
+  x.font = '600 44px Segoe UI, sans-serif'; x.textBaseline = 'middle';
+  for (const [n, a, w] of [['back', 272, 140], ['play', 442, 140], ['fwd', 612, 140]]) {
+    x.fillStyle = z === n ? '#5aa9ff' : '#2a3242'; x.beginPath(); x.roundRect(a, 36, w, 92, 16); x.fill();
+    x.fillStyle = z === n ? '#07182b' : '#eef1f6'; x.textAlign = 'center';
+    if (n !== 'play') x.fillText(n === 'back' ? '−10 s' : '+10 s', a + w / 2, 84);
+    else if (vid.paused) { x.beginPath(); x.moveTo(494, 56); x.lineTo(494, 108); x.lineTo(538, 82); x.fill(); }
+    else { x.fillRect(492, 58, 14, 48); x.fillRect(518, 58, 14, 48); }
+  }
+  x.fillStyle = '#eef1f6'; x.textAlign = 'left'; x.fillText(clock(vid.currentTime), X0, 84);
+  x.textAlign = 'right'; x.fillText(length() ? clock(length()) : '–', X1, 84);
+  const f = length() ? vid.currentTime / length() : 0;
+  x.fillStyle = '#465066'; x.beginPath(); x.roundRect(X0, 186, X1 - X0, 20, 10); x.fill();
+  x.fillStyle = '#5aa9ff'; x.beginPath(); x.roundRect(X0, 186, Math.max(20, (X1 - X0) * f), 20, 10); x.fill();
+  if (z === 'bar' && length()) { x.fillStyle = '#fff'; x.fillRect(Math.max(X0, Math.min(X1, mouse.x)) - 3, 172, 6, 48); }
+  if (mouse) { x.fillStyle = '#fff'; x.strokeStyle = '#07182b'; x.lineWidth = 4; x.beginPath(); x.arc(mouse.x, mouse.y, 11, 0, 7); x.fill(); x.stroke(); }
+}
 
 /* Riconosce il formato 3D dal nome del file e, se il nome non dice nulla, dalle proporzioni. '' = non si capisce */
 function guessFormat(name, w, h) {
@@ -459,7 +526,7 @@ const VS = `#version 300 es
 void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); gl_Position = vec4(p*2.0-1.0,0,1); }`;
 const FS = `#version 300 es
 precision highp float;
-uniform sampler2D tex; uniform vec2 res; uniform mat3 head; uniform vec4 crop;
+uniform sampler2D tex, bar; uniform float barOn; uniform vec2 res; uniform mat3 head; uniform vec4 crop;
 uniform int layout_, geom; uniform float swap, width, aspect, depth, sharp, ipd;
 out vec4 color;
 const float PI = 3.14159265;
@@ -485,6 +552,12 @@ vec2 locate(vec2 t, float eye, out float mask){
   if (layout_ == 1) uv.y = (uv.y + second) * 0.5;
   return crop.xy + uv * crop.zw;
 }
+// pannello dei comandi: 1,6 x 0,4 m a 2 m dagli occhi, poco sotto il centro
+vec4 controls(vec2 t, float eye){
+  vec2 uv = vec2((t.x * 2.0 + eye * ipd * 0.0005) / 1.6 + 0.5, 0.5 - (t.y * 2.0 + 0.5) / 0.4);
+  vec4 c = texture(bar, uv);
+  return vec4(c.rgb, c.a * step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0));
+}
 void main(){
   vec2 p = gl_FragCoord.xy; float half_ = res.x * 0.5;
   float eye = p.x < half_ ? -1.0 : 1.0;
@@ -504,7 +577,12 @@ void main(){
     float near4 = dot(texture(tex, ug + vec2(e.x, 0.0)).rgb + texture(tex, ug - vec2(e.x, 0.0)).rgb + texture(tex, ug + vec2(0.0, e.y)).rgb + texture(tex, ug - vec2(0.0, e.y)).rgb, L) * 0.25;
     rgb = clamp(rgb + clamp((dot(texture(tex, ug, bias).rgb, L) - near4) * sharp * 1.5, -0.25, 0.25), 0.0, 1.0);
   }
-  color = vec4(rgb * vec3(a, b, c), 1.0);
+  rgb *= vec3(a, b, c);
+  if (barOn > 0.5) {
+    vec4 cr = controls(t * 0.999, eye), cg = controls(t * 1.008, eye), cb = controls(t * 1.018, eye);
+    rgb = mix(rgb, vec3(cr.r, cg.g, cb.b), vec3(cr.a, cg.a, cb.a));
+  }
+  color = vec4(rgb, 1.0);
 }`;
 function program() {
   const p = gl.createProgram();
@@ -518,11 +596,14 @@ function program() {
 }
 const prog = program(); gl.useProgram(prog); gl.bindVertexArray(gl.createVertexArray());
 const U = n => gl.getUniformLocation(prog, n);
-const u = Object.fromEntries(['res','head','crop','layout_','geom','swap','width','aspect','depth','sharp','ipd'].map(n => [n, U(n)]));
-gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+const u = Object.fromEntries(['res','head','crop','layout_','geom','swap','width','aspect','depth','sharp','ipd','bar','barOn'].map(n => [n, U(n)]));
+for (const unit of [gl.TEXTURE1, gl.TEXTURE0]) {   // 1 = pannello dei comandi, 0 = film
+  gl.activeTexture(unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+}
+gl.uniform1i(u.bar, 1);
 const upload = src => { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.generateMipmap(gl.TEXTURE_2D); };
 
 // immagine di prova in 3D finché non c'è un film
@@ -548,6 +629,10 @@ setInterval(() => { $('info').textContent = t('info').replace(/\{(\d)\}/g, (m, i
 function draw() {
   requestAnimationFrame(draw);
   if (fresh && vid.readyState >= 2 && vid.videoWidth) { fresh = false; haveVideo = true; upload(vid); }
+  playSync();
+  const controls = !!document.fullscreenElement && isFile() && performance.now() < panelUntil;
+  if (controls) { drawPanel(); gl.activeTexture(gl.TEXTURE1); upload(panel); gl.activeTexture(gl.TEXTURE0); }
+  gl.uniform1f(u.barOn, controls ? 1 : 0);
   const f = haveVideo ? $('fmt').value : 'sbs';
   const w = haveVideo ? vid.videoWidth : 1920, h = haveVideo ? vid.videoHeight : 1080;
   const layout = f.startsWith('sbs') ? 0 : f.startsWith('ou') ? 1 : 2;
@@ -587,6 +672,7 @@ $('bGo').onclick = async () => {
   if (!target) return say('sGo', 'goNoScreen', 'bad');
   try { await canvas.requestFullscreen({ screen: target, navigationUI: 'hide' }); }
   catch (e) { return say('sGo', 'goAgain', 'bad'); }
+  canvas.focus();   // altrimenti la barra spaziatrice premerebbe di nuovo il pulsante 3
   const ok = await send('vr/on');
   setTimeout(recenter, 1500);
   say('sGo', ok ? 'goOk' : 'goNo3d', ok ? 'ok' : 'bad');
@@ -597,6 +683,13 @@ document.onfullscreenchange = () => {
   send('vr/off'); if (wake) { wake.release(); wake = null; }
   say('sGo', 'goEnd');
 };
+// Mentre si guarda, l'unica finestra e' nel visore: questi sono i modi per riaverla sul monitor senza che sia quella attiva
+const endView = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) endView(); });   // finestra ridotta a icona
+setInterval(async () => {   // doppio clic sull'icona ad app gia' aperta
+  if (!document.fullscreenElement || location.protocol === 'file:') return;
+  try { if ((await (await fetch('/ping', { method: 'POST', headers: { 'X-PSVR': '1' } })).json()).mostra) endView(); } catch (e) {}
+}, 1000);
 addEventListener('pagehide', () => { send('vr/off'); });
 
 /* ---------- Tasti ---------- */
@@ -652,6 +745,18 @@ addEventListener('pagehide', () => { if (saveTimer) store(); });
 for (const id of Object.values(FIELDS)) $(id).addEventListener('input', save);
 const nudge = (id, d) => { $(id).value = +$(id).value + d; save(); };
 canvas.addEventListener('wheel', e => { if (document.fullscreenElement) { e.preventDefault(); nudge('size', e.deltaY < 0 ? 4 : -4); } }, { passive: false });
+canvas.addEventListener('pointermove', e => {
+  if (!document.fullscreenElement || !isFile()) return;
+  if (!e.movementX && !e.movementY) return;
+  place(e); showPanel(); if (dragging && e.buttons & 1) toBar();
+});
+canvas.addEventListener('pointerdown', e => {
+  if (!document.fullscreenElement || !isFile() || e.button) return;
+  const visible = performance.now() < panelUntil; place(e); showPanel(); if (!visible) return;   // il primo clic mostra soltanto i comandi
+  const z = zone(mouse); dragging = z === 'bar';
+  if (z === 'bar') toBar(); else if (z === 'play') toggle(); else jump(z === 'fwd' ? 10 : -10);
+});
+addEventListener('pointerup', () => { dragging = false; });
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (k === 'r') recenter();
@@ -663,7 +768,12 @@ addEventListener('keydown', e => {
   else if (k === 'l' || k === 'k') nudge('ipd', k === 'l' ? 1 : -1);
   else if (k === '0') { for (const id of ['depth', 'sharp', 'ipd']) $(id).value = $(id).defaultValue; $('tall').value = START(cur).altezza; save(); }
   else if (k === 's' && !e.ctrlKey) { $('swap').checked = !$('swap').checked; save(); }
-  else if (k === ' ' && !stream && vid.src && !/BUTTON|INPUT|SELECT/.test(e.target.tagName)) { e.preventDefault(); vid.paused ? vid.play() : vid.pause(); }
+  else if (isFile() && !e.ctrlKey && !e.altKey && !e.metaKey && (document.fullscreenElement || !/BUTTON|INPUT|SELECT/.test(e.target.tagName))) {
+    if (k === ' ') { e.preventDefault(); if (e.repeat) return; toggle(); }
+    else if (k === 'a' || k === 'd') jump(k === 'd' ? 10 : -10);
+    else return;
+    mouse = null; showPanel();
+  }
 });
 $('fmt').onchange = () => { const f = $('fmt').value; $('fmt').value = cur; stash(); setFormat(f); if (habit) say('sFmt', 'fmtMine', 'ok', () => t(cur)); save(); };
 </script>

@@ -163,6 +163,51 @@ public static class Psvr {
     if (held && Environment.TickCount - since > 900) { held = false; SetLook(!look); }
     if ((released & 8) != 0 && held) { held = false; center = true; }
   }
+  // Riporta sul monitor la finestra della pagina gia' aperta (doppio clic sull'icona ad app avviata)
+  delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc e, IntPtr l);
+  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowTextW(IntPtr w, System.Text.StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr w);
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr w);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr w, int c);
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr w, IntPtr after, int x, int y, int cx, int cy, uint f);
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr w);
+  [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool on);
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+  const string PageClass = "Chrome_WidgetWin_1";
+  static IntPtr PageWindow() {
+    IntPtr found = IntPtr.Zero;
+    EnumWindows((h, l) => {
+      if (!IsWindowVisible(h)) return true;
+      var s = new System.Text.StringBuilder(256); GetClassNameW(h, s, 256); if (!s.ToString().StartsWith(PageClass)) return true;
+      GetWindowTextW(h, s, 256); string n = s.ToString().Replace(" - Google Chrome", "");
+      if (n != "Schermo 3D PSVR" && n != "PSVR 3D Screen") return true;
+      found = h; return false;
+    }, IntPtr.Zero);
+    return found;
+  }
+  static bool Covers(IntPtr w, out Mo m) {   // occupa tutto uno schermo
+    Rc r; m = new Mo(); m.cb = Marshal.SizeOf(typeof(Mo)); GetWindowRect(w, out r); GetMonitorInfoW(MonitorFromWindow(w, 2), ref m);
+    return !IsZoomed(w) && r.l <= m.all.l && r.t <= m.all.t && r.r >= m.all.r && r.b >= m.all.b;
+  }
+  static void Activate(IntPtr w) {
+    uint p, a = GetWindowThreadProcessId(GetForegroundWindow(), out p), me = GetCurrentThreadId();
+    AttachThreadInput(me, a, true); SetForegroundWindow(w); AttachThreadInput(me, a, false);
+  }
+  public static bool ShowPage(int patience) {
+    IntPtr w = PageWindow(); if (w == IntPtr.Zero) return false;
+    if (IsIconic(w)) { ShowWindow(w, 9); Thread.Sleep(300); }
+    Mo m; int end = Environment.TickCount + patience;
+    while (Covers(w, out m)) { if (Environment.TickCount - end > 0) return false; Thread.Sleep(100); }   // la pagina sta uscendo dallo schermo intero
+    Thread.Sleep(300); Covers(w, out m);
+    if ((m.flags & 1) == 0) {   // non e' sullo schermo principale
+      var main = new Mo(); main.cb = Marshal.SizeOf(typeof(Mo)); GetMonitorInfoW(MonitorFromWindow(IntPtr.Zero, 1), ref main);
+      ShowWindow(w, 9);
+      int cx = Math.Min(1000, main.work.r - main.work.l), cy = Math.Min(1100, main.work.b - main.work.t);
+      SetWindowPos(w, IntPtr.Zero, main.work.l + (main.work.r - main.work.l - cx) / 2, main.work.t + (main.work.b - main.work.t - cy) / 2, cx, cy, 0x40);
+    }
+    Activate(w); return true;
+  }
   static double restX, restY, degrees; static int nextCheck, nextSend, nextNote, sentCount, refused; static bool game;
   static void Head(byte[] b) {
     double[] d = Turn(b); int now = Environment.TickCount;
@@ -290,7 +335,9 @@ function Install-Driver {
   catch { Log "installazione driver non avviata: $($_.Exception.Message)"; return @{ ok = $false; info = 'annullata' } }
 }
 
-function Look-State { @{ ok = $true; sguardo = [Psvr]::Look; sensibilita = [Psvr]::Sens; visore = [Psvr]::Connected } }
+# doppio clic sull'icona ad app aperta: la pagina lo scopre al controllo successivo ed esce dal visore
+$script:showUntil = [DateTime]::MinValue
+function Look-State { @{ mostra = (Get-Date) -lt $script:showUntil; ok = $true; sguardo = [Psvr]::Look; sensibilita = [Psvr]::Sens; visore = [Psvr]::Connected } }
 function Command($name) {
   switch ($name) {
     'accendi' { [Psvr]::Send(0x17, 1) }
@@ -309,7 +356,12 @@ function Open-Page {
 
 $server = New-Object System.Net.HttpListener
 $server.Prefixes.Add($base)
-try { $server.Start() } catch { Open-Page; return }   # gia' avviato: riapri solo la pagina
+try { $server.Start() } catch {   # gia' avviato: riporta sul monitor la pagina, o riaprila se non c'e'
+  if ($SoloComandi) { return }
+  try { [void](Invoke-WebRequest "${base}mostra" -Method Post -Headers @{ 'X-PSVR' = '1' } -UseBasicParsing -TimeoutSec 5) } catch {}
+  if (-not [Psvr]::ShowPage(5000)) { Open-Page }
+  return
+}
 Set-Content -Path $log -Value "avvio $(Get-Date -Format s)" -Encoding UTF8
 [Psvr]::StartButtons((Join-Path $Impostazioni 'dimensione-schermo.txt'))
 Open-Page
@@ -335,6 +387,7 @@ try {
       } elseif ($ctx.Request.HttpMethod -eq 'POST' -and $ctx.Request.Headers['X-PSVR'] -eq '1') {
         $last = Get-Date
         if ($path -eq 'ping') { $r = Look-State }
+        elseif ($path -eq 'mostra') { $script:showUntil = (Get-Date).AddSeconds(4); Log 'icona: riporto la pagina sul monitor'; $r = @{ ok = $true } }
         elseif ($path -eq 'sguardo') {
           $in = (New-Object IO.StreamReader($ctx.Request.InputStream, [Text.Encoding]::UTF8)).ReadToEnd() | ConvertFrom-Json
           if ($null -ne $in.sensibilita) { [Psvr]::Sens = [int]$in.sensibilita }

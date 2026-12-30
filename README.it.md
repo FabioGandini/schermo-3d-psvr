@@ -83,13 +83,14 @@ Questa è l'immagine che arriva al visore, una metà per occhio. La curvatura co
 | `K` `L` | distanza tra gli occhi, 1 mm alla volta: aiuta se vedi doppio o ti si affaticano gli occhi |
 | `0` | riporta profondità, altezza, nitidezza e distanza occhi ai valori iniziali |
 | `S` | scambia gli occhi, se la profondità sembra al contrario |
-| `Esc` | esce |
+| `Esc` | esce. Se non risponde, tieni premuto muto sul cavo o fai di nuovo doppio clic sull'icona dell'app |
 
 ### Pulsanti sul cavo del visore
 
 | Pulsante | Effetto |
 |---|---|
 | muto (microfono) | rimette lo schermo davanti a te |
+| muto tenuto premuto per circa un secondo | esce dal visore e riporta la pagina sul monitor |
 | `+` `−` | avvicina e allontana lo schermo |
 
 `+` e `−` continuano anche a cambiare il volume delle cuffie del visore.
@@ -121,6 +122,16 @@ Il movimento della testa può sostituire quello del mouse. Parte sempre spento.
 ## File sul PC
 
 Con **Apri un file dal PC** l'app riconosce il formato 3D dal nome del file (per esempio `HSBS`, `Half-OU`, `VR180`) o dalle proporzioni. Se non ci riesce lo dice, e il formato si sceglie a mano.
+
+Sotto l'anteprima compaiono play, pausa, avanti e indietro di 10 secondi e la barra del film. Con il visore indossato:
+
+| Comando | Effetto |
+|---|---|
+| `Spazio` | pausa e riprendi |
+| `A` `D` | indietro e avanti di 10 secondi |
+| movimento del mouse | fa comparire i comandi per 3 secondi; clicca i pulsanti o la barra |
+
+Il mouse funziona se si trova sullo schermo del visore.
 
 Le regolazioni fatte su un file valgono solo per i file di quel formato. Quelle abituali tornano quando scegli un video da un sito o riapri la pagina.
 

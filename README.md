@@ -83,13 +83,14 @@ This is the image sent to the headset, one half per eye. The curvature compensat
 | `K` `L` | eye distance, 1 mm at a time: helps if you see double or your eyes get tired |
 | `0` | resets depth, height, sharpness and eye distance |
 | `S` | swaps the eyes, if depth looks inverted |
-| `Esc` | exits |
+| `Esc` | exits. If it does not respond, hold mute on the cable or double-click the app icon again |
 
 ### Buttons on the headset cable
 
 | Button | Effect |
 |---|---|
 | mute (microphone) | puts the screen back in front of you |
+| hold mute for about a second | leaves the headset view and brings the page back to the monitor |
 | `+` `−` | brings the screen closer or farther |
 
 `+` and `−` also keep changing the volume of the headset earphones.
@@ -121,6 +122,16 @@ Head movement can replace mouse movement. It is always off at startup.
 ## Files on your PC
 
 With **Open a file from this PC** the app detects the 3D format from the file name (for example `HSBS`, `Half-OU`, `VR180`) or from its proportions. If it cannot tell, it says so and you choose the format yourself.
+
+Play, pause, 10 seconds back and forward and a seek bar appear below the preview. While wearing the headset:
+
+| Control | Effect |
+|---|---|
+| `Space` | pause and resume |
+| `A` `D` | 10 seconds back and forward |
+| moving the mouse | shows the controls for 3 seconds; click the buttons or the bar |
+
+The mouse works if it is on the headset display.
 
 Adjustments made on a file apply only to files of that format. Your usual ones come back when you choose a video from a site or reopen the page.
 
